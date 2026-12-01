@@ -37,7 +37,15 @@ bool BearingCriteria::operator!=(const BearingCriteria& other) const
       or
       bUseImpactForBearingReactions != other.bUseImpactForBearingReactions
       or
-      bUseAbsoluteStrainSum != other.bUseAbsoluteStrainSum;
+      bUseAbsoluteStrainSum != other.bUseAbsoluteStrainSum
+      or
+      AnalysisMethod != other.AnalysisMethod
+      or
+      !IsEqual(SpecifiedElastomerShearModulus.value_or(0.0), other.SpecifiedElastomerShearModulus.value_or(0.0))
+      or
+      !IsEqual(GetDesignMinimumElastomerShearModulus(), other.GetDesignMinimumElastomerShearModulus())
+      or
+      !IsEqual(GetDesignMaximumElastomerShearModulus(), other.GetDesignMaximumElastomerShearModulus());
 }
 
 bool BearingCriteria::Compare(const BearingCriteria& other, const SpecLibraryEntryImpl& impl, std::vector<std::unique_ptr<PGS::Library::DifferenceItem>>& vDifferences, bool bReturnOnFirstDifference) const
@@ -69,6 +77,16 @@ bool BearingCriteria::Compare(const BearingCriteria& other, const SpecLibraryEnt
    {
       bSame = false;
       vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Bearing combined shear strain summation methods are different"), _T(""), _T("")));
+      if (bReturnOnFirstDifference) return false;
+   }
+
+   if (AnalysisMethod != other.AnalysisMethod ||
+       !IsEqual(SpecifiedElastomerShearModulus.value_or(0.0), other.SpecifiedElastomerShearModulus.value_or(0.0)) ||
+       !IsEqual(GetDesignMinimumElastomerShearModulus(), other.GetDesignMinimumElastomerShearModulus()) ||
+       !IsEqual(GetDesignMaximumElastomerShearModulus(), other.GetDesignMaximumElastomerShearModulus()))
+   {
+      bSame = false;
+      vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Bearing design method or elastomer shear modulus criteria are different"), _T(""), _T("")));
       if (bReturnOnFirstDifference) return false;
    }
 
@@ -110,7 +128,7 @@ void BearingCriteria::Report(rptChapter* pChapter, std::shared_ptr<IEAFDisplayUn
 
 void BearingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
 {
-   pSave->BeginUnit(_T("BearingCriteria"), 3.0);
+   pSave->BeginUnit(_T("BearingCriteria"), SpecifiedElastomerShearModulus ? 4.0 : 3.0);
 
    pSave->Property(_T("bAlertTaperedSolePlateRequirement"), bAlertTaperedSolePlateRequirement);
    pSave->Property(_T("TaperedSolePlateInclinationThreshold"), TaperedSolePlateInclinationThreshold);
@@ -137,6 +155,11 @@ void BearingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
    pSave->Property(_T("MaximumTotalLoad"), MaximumTotalLoad);
 
    pSave->Property(_T("bUseAbsoluteStrainSum"), bUseAbsoluteStrainSum);
+
+   if (SpecifiedElastomerShearModulus)
+   {
+      pSave->Property(_T("SpecifiedElastomerShearModulus"), *SpecifiedElastomerShearModulus);
+   }
 
    pSave->EndUnit();
 
@@ -185,6 +208,14 @@ void BearingCriteria::Load(WBFL::System::IStructuredLoad* pLoad)
     if (pLoad->GetVersion() > 2.0)
     {
         if (!pLoad->Property(_T("bUseAbsoluteStrainSum"), &bUseAbsoluteStrainSum)) THROW_LOAD(InvalidFileFormat, pLoad);
+    }
+
+    SpecifiedElastomerShearModulus.reset();
+    if (version >= 4.0)
+    {
+        Float64 specifiedG;
+        if (!pLoad->Property(_T("SpecifiedElastomerShearModulus"), &specifiedG)) THROW_LOAD(InvalidFileFormat, pLoad);
+        SpecifiedElastomerShearModulus = specifiedG;
     }
 
     if (!pLoad->EndUnit()) THROW_LOAD(InvalidFileFormat, pLoad);

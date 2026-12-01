@@ -1540,6 +1540,12 @@
 #define ID_MANAGE_PLUGINS               36880
 
 #define IDC_ABSOLUTE_STRAIN_SUM         1759
+#define IDC_USE_SPECIFIED_BEARING_G     1760
+#define IDC_SPECIFIED_BEARING_G         1761
+#define IDC_SPECIFIED_BEARING_G_UNIT    1762
+#define IDC_DERIVED_BEARING_G_MIN       1763
+#define IDC_DERIVED_BEARING_G_MAX       1764
+#define IDC_LEGACY_BEARING_G            1765
 
 // Next default values for new objects
 // 
@@ -1548,7 +1554,7 @@
 #define _APS_3D_CONTROLS                     1
 #define _APS_NEXT_RESOURCE_VALUE        335
 #define _APS_NEXT_COMMAND_VALUE         36881
-#define _APS_NEXT_CONTROL_VALUE         1760
+#define _APS_NEXT_CONTROL_VALUE         1766
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

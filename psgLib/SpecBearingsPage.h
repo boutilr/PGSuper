@@ -61,11 +61,15 @@ protected:
    afx_msg void OnHelp();
    afx_msg void OnBearingMethodChanged();
    afx_msg void OnAbsoluteStrainSumChanged();
+   afx_msg void UpdateShearModulusPreview();
 	DECLARE_MESSAGE_MAP()
 
 public:
    virtual BOOL OnInitDialog();
    virtual BOOL OnSetActive();
+
+private:
+   bool m_shearModulusControlsReady = false;
 };
 
 //{{AFX_INSERT_LOCATION}}

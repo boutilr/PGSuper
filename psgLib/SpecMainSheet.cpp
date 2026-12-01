@@ -1485,13 +1485,53 @@ void CSpecMainSheet::ExchangeBearingsData(CDataExchange* pDX)
 
    DDX_Check_Bool(pDX, IDC_ABSOLUTE_STRAIN_SUM, m_Entry.m_pImpl->m_BearingCriteria.bUseAbsoluteStrainSum);
 
-   DDX_Radio(pDX, IDC_BEARING_METHOD_A, (int&)m_Entry.m_pImpl->m_BearingCriteria.AnalysisMethod);
+   auto& criteria = m_Entry.m_pImpl->m_BearingCriteria;
+   int method = static_cast<int>(criteria.AnalysisMethod);
+   DDX_Radio(pDX, IDC_BEARING_METHOD_A, method);
+   const auto analysisMethod = static_cast<WBFL::EngTools::BearingAnalysisMethod>(method);
+   const bool methodB = analysisMethod == WBFL::EngTools::BearingAnalysisMethod::MethodB;
 
-   DDX_UnitValueAndTag(pDX, IDC_SHEAR_MOD_MIN_LIMIT, IDC_SHEAR_MOD_MIN_LIMIT_UNIT,
-       m_Entry.m_pImpl->m_BearingCriteria.MinimumElastomerShearModulus, pDisplayUnits->ModE);
+   bool useSpecifiedG = criteria.SpecifiedElastomerShearModulus.has_value();
+   DDX_Check_Bool(pDX, IDC_USE_SPECIFIED_BEARING_G, useSpecifiedG);
+   const auto& modulusUnits = pDisplayUnits->ModE;
+   auto specifiedG = criteria.SpecifiedElastomerShearModulus;
+   Float64 minimumG = criteria.MinimumElastomerShearModulus;
+   Float64 maximumG = criteria.MaximumElastomerShearModulus;
+   if (pDX->m_bSaveAndValidate)
+   {
+      if (methodB && useSpecifiedG)
+      {
+         Float64 value = 0.0;
+         DDX_UnitValue(pDX, IDC_SPECIFIED_BEARING_G, value, modulusUnits);
+         if (!criteria.IsSpecifiedElastomerShearModulusValid(value))
+         {
+            pDX->PrepareEditCtrl(IDC_SPECIFIED_BEARING_G);
+            AfxMessageBox(_T("Enter a specified elastomer shear modulus within 0.080 to 0.175 ksi (80 to 175 psi) per LRFD 14.7.5.2."));
+            pDX->Fail();
+         }
+         specifiedG = value;
+      }
+      else if (methodB)
+      {
+         specifiedG.reset();
+      }
+   }
+   else
+   {
+      CString value;
+      if (specifiedG)
+      {
+         value.Format(_T("%.15g"), WBFL::Units::ConvertFromSysUnits(*specifiedG, modulusUnits.UnitOfMeasure));
+      }
+      DDX_Text(pDX, IDC_SPECIFIED_BEARING_G, value);
+      DDX_Tag(pDX, IDC_SPECIFIED_BEARING_G_UNIT, modulusUnits);
+   }
 
-   DDX_UnitValueAndTag(pDX, IDC_SHEAR_MOD_MAX_LIMIT, IDC_SHEAR_MOD_MAX_LIMIT_UNIT,
-       m_Entry.m_pImpl->m_BearingCriteria.MaximumElastomerShearModulus, pDisplayUnits->ModE);
+   if (!pDX->m_bSaveAndValidate || !methodB)
+   {
+      DDX_UnitValueAndTag(pDX, IDC_SHEAR_MOD_MIN_LIMIT, IDC_SHEAR_MOD_MIN_LIMIT_UNIT, minimumG, modulusUnits);
+      DDX_UnitValueAndTag(pDX, IDC_SHEAR_MOD_MAX_LIMIT, IDC_SHEAR_MOD_MAX_LIMIT_UNIT, maximumG, modulusUnits);
+   }
 
    DDX_Check_Bool(pDX, IDC_REQ_INT_LAYER_THICK_CHECK, m_Entry.m_pImpl->m_BearingCriteria.bRequiredIntermediateElastomerThickness);
    DDX_UnitValueAndTag(pDX, IDC_REQ_INT_LAYER_THICK, IDC_REQ_INT_LAYER_THICK_UNIT,
@@ -1520,6 +1560,13 @@ void CSpecMainSheet::ExchangeBearingsData(CDataExchange* pDX)
    DDX_UnitValueAndTag(pDX, IDC_MAX_BEARING_TL, IDC_MAX_TL_UNIT,
        m_Entry.m_pImpl->m_BearingCriteria.MaximumTotalLoad, pDisplayUnits->GeneralForce);
 
+   if (pDX->m_bSaveAndValidate)
+   {
+      criteria.AnalysisMethod = analysisMethod;
+      criteria.SpecifiedElastomerShearModulus = specifiedG;
+      criteria.MinimumElastomerShearModulus = minimumG;
+      criteria.MaximumElastomerShearModulus = maximumG;
+   }
 }
 
 BOOL CSpecMainSheet::OnInitDialog() 

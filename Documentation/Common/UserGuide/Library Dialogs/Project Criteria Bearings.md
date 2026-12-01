@@ -12,6 +12,13 @@ Reactions and Rotations
 ----------------------------------
 Include dynamic load allowance (IM) [LRFD 14.4.1]. Check this option to include impact in the reactions and rotations reported for Bearing Design Parameters.
 
+Elastomer Shear Modulus
+----------------------------------
+
+For Method B, select **Use specified G (Method B)** and enter the shear modulus specified for the elastomer at 73 F. The program checks the specified value against the LRFD 14.7.5.2 limits of 0.080 to 0.175 ksi and calculates the design range using a 15 percent tolerance and a lower acceptance limit of 0.080 ksi.
+
+Existing criteria that contain only a stored range continue to use that range. The Method B report identifies the specified modulus check as unevaluated until a specified value is entered. For Method A, enter the minimum and maximum design values directly.
+
 Combined Shear Strain [Method B]
 ----------------------------------
 

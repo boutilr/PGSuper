@@ -28,6 +28,9 @@
 #include "SpecBearingsPage.h"
 #include "SpecMainSheet.h"
 #include <EAF\EAFDocument.h>
+#include <EAF\EAFApp.h>
+#include <MfcTools\CustomDDX.h>
+#include <EngTools\BearingDesignCriteria.h>
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -66,6 +69,8 @@ BEGIN_MESSAGE_MAP(CSpecBearingsPage, CPropertyPage)
    ON_BN_CLICKED(IDC_BEARING_METHOD_A, OnBearingMethodChanged)
    ON_BN_CLICKED(IDC_BEARING_METHOD_B, OnBearingMethodChanged)
    ON_BN_CLICKED(IDC_ABSOLUTE_STRAIN_SUM, OnAbsoluteStrainSumChanged)
+   ON_BN_CLICKED(IDC_USE_SPECIFIED_BEARING_G, OnBearingMethodChanged)
+   ON_EN_CHANGE(IDC_SPECIFIED_BEARING_G, UpdateShearModulusPreview)
 END_MESSAGE_MAP()
 
 /////////////////////////////////////////////////////////////////////////////
@@ -79,6 +84,7 @@ void CSpecBearingsPage::OnHelp()
 BOOL CSpecBearingsPage::OnInitDialog()
 {
    CPropertyPage::OnInitDialog();
+   m_shearModulusControlsReady = true;
    OnBearingMethodChanged();
 
    return TRUE;  // return TRUE unless you set the focus to a control
@@ -87,7 +93,56 @@ BOOL CSpecBearingsPage::OnInitDialog()
 
 void CSpecBearingsPage::OnBearingMethodChanged()
 {
-   GetDlgItem(IDC_ABSOLUTE_STRAIN_SUM)->EnableWindow(IsDlgButtonChecked(IDC_BEARING_METHOD_B) == BST_CHECKED);
+   const auto* sheet = static_cast<const CSpecMainSheet*>(GetParent());
+   const bool canEdit = sheet->m_bAllowEditing;
+   const bool methodB = IsDlgButtonChecked(IDC_BEARING_METHOD_B) == BST_CHECKED;
+   const bool useSpecifiedG = methodB && IsDlgButtonChecked(IDC_USE_SPECIFIED_BEARING_G) == BST_CHECKED;
+
+   GetDlgItem(IDC_ABSOLUTE_STRAIN_SUM)->EnableWindow(methodB);
+   GetDlgItem(IDC_USE_SPECIFIED_BEARING_G)->EnableWindow(methodB && canEdit);
+   GetDlgItem(IDC_SPECIFIED_BEARING_G)->EnableWindow(useSpecifiedG);
+   SendDlgItemMessage(IDC_SPECIFIED_BEARING_G, EM_SETREADONLY, !canEdit);
+   SendDlgItemMessage(IDC_SHEAR_MOD_MIN_LIMIT, EM_SETREADONLY, methodB || !canEdit);
+   SendDlgItemMessage(IDC_SHEAR_MOD_MAX_LIMIT, EM_SETREADONLY, methodB || !canEdit);
+
+   GetDlgItem(IDC_LEGACY_BEARING_G)->ShowWindow(methodB && !useSpecifiedG ? SW_SHOW : SW_HIDE);
+   GetDlgItem(IDC_SHEAR_MOD_MIN_LIMIT)->ShowWindow(useSpecifiedG ? SW_HIDE : SW_SHOW);
+   GetDlgItem(IDC_SHEAR_MOD_MAX_LIMIT)->ShowWindow(useSpecifiedG ? SW_HIDE : SW_SHOW);
+   GetDlgItem(IDC_DERIVED_BEARING_G_MIN)->ShowWindow(useSpecifiedG ? SW_SHOW : SW_HIDE);
+   GetDlgItem(IDC_DERIVED_BEARING_G_MAX)->ShowWindow(useSpecifiedG ? SW_SHOW : SW_HIDE);
+   UpdateShearModulusPreview();
+}
+
+void CSpecBearingsPage::UpdateShearModulusPreview()
+{
+   if (!m_shearModulusControlsReady ||
+       IsDlgButtonChecked(IDC_BEARING_METHOD_B) != BST_CHECKED ||
+       IsDlgButtonChecked(IDC_USE_SPECIFIED_BEARING_G) != BST_CHECKED)
+   {
+      return;
+   }
+
+   const auto& units = EAFGetApp()->GetDisplayUnits()->ModE;
+   CString text;
+   GetDlgItemText(IDC_SPECIFIED_BEARING_G, text);
+   text.Trim();
+   TCHAR* end = nullptr;
+   const Float64 displayedG = _tcstod(text.GetString(), &end);
+   const Float64 specifiedG = WBFL::Units::ConvertToSysUnits(displayedG, units.UnitOfMeasure);
+
+   WBFL::EngTools::BearingProjectCriteria criteria;
+   criteria.SpecifiedElastomerShearModulus = specifiedG;
+   Float64 minimum = Float64_Inf;
+   Float64 maximum = Float64_Inf;
+   if (!text.IsEmpty() && *end == 0 && criteria.IsSpecifiedElastomerShearModulusValid(specifiedG))
+   {
+      minimum = criteria.GetDesignMinimumElastomerShearModulus();
+      maximum = criteria.GetDesignMaximumElastomerShearModulus();
+   }
+
+   CDataExchange display(this, FALSE);
+   DDX_UnitValue(&display, IDC_DERIVED_BEARING_G_MIN, minimum, units);
+   DDX_UnitValue(&display, IDC_DERIVED_BEARING_G_MAX, maximum, units);
 }
 
 void CSpecBearingsPage::OnAbsoluteStrainSumChanged()

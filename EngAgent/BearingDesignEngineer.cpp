@@ -1298,8 +1298,8 @@ void pgsBearingDesignEngineer::GetThermalExpansionDetails(BEARINGSHEARDEFORMATIO
      const SpecLibraryEntry* pSpecEntry = pLib->GetSpecEntry(pSpec->GetSpecification().c_str());
      const auto& criteria = pSpecEntry->GetBearingCriteria();
 
-     pBearing->SetShearModulusMinimum(criteria.MinimumElastomerShearModulus);
-     pBearing->SetShearModulusMaximum(criteria.MaximumElastomerShearModulus);
+     pBearing->SetShearModulusMinimum(criteria.GetDesignMinimumElastomerShearModulus());
+     pBearing->SetShearModulusMaximum(criteria.GetDesignMaximumElastomerShearModulus());
 
      REACTIONDETAILS reactionDetails;
 
