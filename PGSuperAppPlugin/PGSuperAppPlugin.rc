@@ -1255,7 +1255,7 @@ BEGIN
     LTEXT           "Release",IDC_STATIC_LLE3,20,36,27,8
     EDITTEXT        IDC_RELEASE_LOCATION,57,33,40,14,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "Static",IDC_RELEASE_LOCATION_UNITS,99,36,18,8
-    LTEXT           "(Use the keyword END or BRG for supports at the ends or final bearing locations)",IDC_STATIC,123,36,256,8
+    LTEXT           "END = precast ends. BRG = bearing centerlines associated with those ends.",IDC_STATIC,123,36,256,8
     LTEXT           "Lifting",IDC_STATIC_LLE,20,54,20,8
     EDITTEXT        IDC_LIFTING_LOOP_LOCATION,57,51,40,14,ES_RIGHT | ES_AUTOHSCROLL
     LTEXT           "Static",IDC_LIFTING_LOOP_LOCATION_UNITS,99,54,18,8
