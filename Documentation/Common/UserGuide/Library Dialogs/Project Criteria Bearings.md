@@ -19,6 +19,8 @@ For Method B, select **Use specified G (Method B)** and enter the shear modulus 
 
 Existing criteria that contain only a stored range continue to use that range. The Method B report identifies the specified modulus check as unevaluated until a specified value is entered. For Method A, enter the minimum and maximum design values directly.
 
+Files saved with a specified modulus include the calculated range for earlier versions. If an earlier version saves the file, reopening it uses that range as stored minimum and maximum values.
+
 Combined Shear Strain [Method B]
 ----------------------------------
 

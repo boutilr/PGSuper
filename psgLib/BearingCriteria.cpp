@@ -43,9 +43,9 @@ bool BearingCriteria::operator!=(const BearingCriteria& other) const
       or
       !IsEqual(SpecifiedElastomerShearModulus.value_or(0.0), other.SpecifiedElastomerShearModulus.value_or(0.0))
       or
-      !IsEqual(GetDesignMinimumElastomerShearModulus(), other.GetDesignMinimumElastomerShearModulus())
+      !IsEqual(MinimumElastomerShearModulus, other.MinimumElastomerShearModulus)
       or
-      !IsEqual(GetDesignMaximumElastomerShearModulus(), other.GetDesignMaximumElastomerShearModulus());
+      !IsEqual(MaximumElastomerShearModulus, other.MaximumElastomerShearModulus);
 }
 
 bool BearingCriteria::Compare(const BearingCriteria& other, const SpecLibraryEntryImpl& impl, std::vector<std::unique_ptr<PGS::Library::DifferenceItem>>& vDifferences, bool bReturnOnFirstDifference) const
@@ -82,8 +82,8 @@ bool BearingCriteria::Compare(const BearingCriteria& other, const SpecLibraryEnt
 
    if (AnalysisMethod != other.AnalysisMethod ||
        !IsEqual(SpecifiedElastomerShearModulus.value_or(0.0), other.SpecifiedElastomerShearModulus.value_or(0.0)) ||
-       !IsEqual(GetDesignMinimumElastomerShearModulus(), other.GetDesignMinimumElastomerShearModulus()) ||
-       !IsEqual(GetDesignMaximumElastomerShearModulus(), other.GetDesignMaximumElastomerShearModulus()))
+       !IsEqual(MinimumElastomerShearModulus, other.MinimumElastomerShearModulus) ||
+       !IsEqual(MaximumElastomerShearModulus, other.MaximumElastomerShearModulus))
    {
       bSame = false;
       vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Bearing design method or elastomer shear modulus criteria are different"), _T(""), _T("")));
@@ -128,7 +128,7 @@ void BearingCriteria::Report(rptChapter* pChapter, std::shared_ptr<IEAFDisplayUn
 
 void BearingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
 {
-   pSave->BeginUnit(_T("BearingCriteria"), SpecifiedElastomerShearModulus ? 4.0 : 3.0);
+   pSave->BeginUnit(_T("BearingCriteria"), SpecifiedElastomerShearModulus ? 5.0 : 3.0);
 
    pSave->Property(_T("bAlertTaperedSolePlateRequirement"), bAlertTaperedSolePlateRequirement);
    pSave->Property(_T("TaperedSolePlateInclinationThreshold"), TaperedSolePlateInclinationThreshold);
@@ -138,8 +138,9 @@ void BearingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
 
    int design_method = static_cast<int>(AnalysisMethod);
    pSave->Property(_T("BearingDesignMethod"), design_method);
-   pSave->Property(_T("MinimumElastomerShearModulus"), MinimumElastomerShearModulus);
-   pSave->Property(_T("MaximumElastomerShearModulus"), MaximumElastomerShearModulus);
+   // Older readers use these values directly in the bearing calculations.
+   pSave->Property(_T("MinimumElastomerShearModulus"), GetDesignMinimumElastomerShearModulus());
+   pSave->Property(_T("MaximumElastomerShearModulus"), GetDesignMaximumElastomerShearModulus());
    pSave->Property(_T("bRequiredIntermediateElastomerThickness"), bRequiredIntermediateElastomerThickness);
    pSave->Property(_T("RequiredIntermediateElastomerThickness"), RequiredIntermediateElastomerThickness);
    pSave->Property(_T("bMinimumTotalBearingHeight"), bMinimumTotalBearingHeight);
@@ -159,6 +160,8 @@ void BearingCriteria::Save(WBFL::System::IStructuredSave* pSave) const
    if (SpecifiedElastomerShearModulus)
    {
       pSave->Property(_T("SpecifiedElastomerShearModulus"), *SpecifiedElastomerShearModulus);
+      pSave->Property(_T("StoredMinimumElastomerShearModulus"), MinimumElastomerShearModulus);
+      pSave->Property(_T("StoredMaximumElastomerShearModulus"), MaximumElastomerShearModulus);
    }
 
    pSave->EndUnit();
@@ -216,6 +219,12 @@ void BearingCriteria::Load(WBFL::System::IStructuredLoad* pLoad)
         Float64 specifiedG;
         if (!pLoad->Property(_T("SpecifiedElastomerShearModulus"), &specifiedG)) THROW_LOAD(InvalidFileFormat, pLoad);
         SpecifiedElastomerShearModulus = specifiedG;
+    }
+
+    if (version >= 5.0)
+    {
+        if (!pLoad->Property(_T("StoredMinimumElastomerShearModulus"), &MinimumElastomerShearModulus)) THROW_LOAD(InvalidFileFormat, pLoad);
+        if (!pLoad->Property(_T("StoredMaximumElastomerShearModulus"), &MaximumElastomerShearModulus)) THROW_LOAD(InvalidFileFormat, pLoad);
     }
 
     if (!pLoad->EndUnit()) THROW_LOAD(InvalidFileFormat, pLoad);
