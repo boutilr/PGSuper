@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include <array>
 #include <cfloat>
 
 #include <PgsExt\PgsExtExp.h>
@@ -45,6 +46,34 @@ LOG
 class PGSEXTCLASS pgsShearRatingArtifact
 {
 public:
+   struct RatingForceEffects
+   {
+      Float64 Moment = 0;
+      Float64 Shear = 0;
+      Float64 Axial = 0;
+   };
+
+   // Unfactored effects from the loading case governing each iterated component.
+   // Permanent components are ordered DC, DW, CR, SH, RE, PS.
+   struct RatingLoadDetails
+   {
+      bool Available = false;
+      bool Continuous = false;
+      bool RightFace = false;
+      bool TimeStep = false;
+      bool IncludePedestrian = false;
+      std::array<RatingForceEffects, 6> Permanent;
+      std::array<Float64, 6> Factors{};
+      RatingForceEffects Vehicle;
+      RatingForceEffects Pedestrian;
+      Float64 LiveLoadFactor = 1;
+   };
+
+   void SetVerticalLoadDetails(const RatingLoadDetails& details) { m_VerticalLoadDetails = details; }
+   void SetLongitudinalLoadDetails(const RatingLoadDetails& details) { m_LongitudinalLoadDetails = details; }
+   const RatingLoadDetails& GetVerticalLoadDetails() const { return m_VerticalLoadDetails; }
+   const RatingLoadDetails& GetLongitudinalLoadDetails() const { return m_LongitudinalLoadDetails; }
+
    pgsShearRatingArtifact();
    pgsShearRatingArtifact(const pgsShearRatingArtifact& rOther);
    virtual ~pgsShearRatingArtifact();
@@ -140,6 +169,9 @@ public:
 protected:
    void MakeCopy(const pgsShearRatingArtifact& rOther);
    void MakeAssignment(const pgsShearRatingArtifact& rOther);
+
+   RatingLoadDetails m_VerticalLoadDetails;
+   RatingLoadDetails m_LongitudinalLoadDetails;
 
    VehicleIndexType m_LongVehicleIndex = INVALID_INDEX;
    std::_tstring m_LongVehicleName;

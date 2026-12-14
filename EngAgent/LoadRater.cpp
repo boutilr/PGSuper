@@ -965,12 +965,15 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
    {
       // The truck placement only selects the face of the permanent shear effects.
       Float64 moment = 0.0, axial = 0.0;
+      std::array<Float64, 6> momentByCombination{}, axialByCombination{};
       std::array<std::array<Float64, 6>, 2> shearByCombination{};
       std::array<Float64, 2> totalShear{};
       for (int c = 0; c < (timeStep ? 6 : 2); ++c)
       {
-         moment += factors[c] * combined->GetMoment(intervalIdx, combos[c], poi, bat, rtCumulative);
-         axial += factors[c] * combined->GetAxial(intervalIdx, combos[c], poi, bat, rtCumulative);
+         momentByCombination[c] = combined->GetMoment(intervalIdx, combos[c], poi, bat, rtCumulative);
+         axialByCombination[c] = combined->GetAxial(intervalIdx, combos[c], poi, bat, rtCumulative);
+         moment += factors[c] * momentByCombination[c];
+         axial += factors[c] * axialByCombination[c];
          const auto permanentShear = combined->GetShear(intervalIdx, combos[c], poi, bat, rtCumulative);
          shearByCombination[0][c] = permanentShear.Left();
          shearByCombination[1][c] = permanentShear.Right();
@@ -1005,6 +1008,28 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
                const auto& pedestrianShear = live.Shear < 0 ? vmin : vmax;
                live.Shear += load.RightFace ? pedestrianShear.Right() : pedestrianShear.Left();
             }
+            auto saveLoadDetails = [&]() {
+               pgsShearRatingArtifact::RatingLoadDetails details;
+               details.Available = true;
+               details.Continuous = bat == pgsTypes::ContinuousSpan;
+               details.RightFace = load.RightFace;
+               details.TimeStep = timeStep;
+               details.IncludePedestrian = includePedestrian;
+               for (int c = 0; c < 6; ++c)
+               {
+                  details.Permanent[c] = { momentByCombination[c], shears[c], axialByCombination[c] };
+                  details.Factors[c] = factors[c];
+               }
+               details.Vehicle = { load.Forces.Moment, load.Forces.Shear, load.Forces.Axial };
+               if (includePedestrian)
+               {
+                  const auto& pedestrianShear = load.Forces.Shear < 0 ? vmin : vmax;
+                  details.Pedestrian = { load.Forces.Moment < 0 ? mmin : mmax,
+                     load.RightFace ? pedestrianShear.Right() : pedestrianShear.Left(), MaxMagnitude(nmin, nmax) };
+               }
+               details.LiveLoadFactor = gLL;
+               return details;
+            };
             auto evaluate = [&](Float64 rf, bool checkLongitudinal, SHEARCAPACITYDETAILS* saved,
                                 pgsLongReinfShearArtifact* savedLong) {
                RatingForceState total;
@@ -1067,6 +1092,7 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
                shear->SetCreepShear(shears[2]); shear->SetShrinkageShear(shears[3]);
                shear->SetRelaxationShear(shears[4]); shear->SetSecondaryEffectsShear(shears[5]);
                shear->SetLiveLoadFactor(gLL); shear->SetLiveLoadShear(live.Shear);
+               shear->SetVerticalLoadDetails(saveLoadDetails());
             }
             if (firstLongitudinal || lrf < longitudinalRF)
             {
@@ -1076,6 +1102,7 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
                longitudinal->SetRatingFactor(lrf);
                longitudinal->SetVehicleName(names[truck]);
                shear->SetLongitudinalVehicle(truck, names[truck], loads->GetVehicleWeight(llType, truck));
+               shear->SetLongitudinalLoadDetails(saveLoadDetails());
             }
          }
       }

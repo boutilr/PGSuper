@@ -412,6 +412,8 @@ Float64 pgsShearRatingArtifact::GetRatingFactor() const
 
 void pgsShearRatingArtifact::MakeCopy(const pgsShearRatingArtifact& rOther)
 {
+   m_VerticalLoadDetails = rOther.m_VerticalLoadDetails;
+   m_LongitudinalLoadDetails = rOther.m_LongitudinalLoadDetails;
    m_LongVehicleIndex = rOther.m_LongVehicleIndex;
    m_LongVehicleName = rOther.m_LongVehicleName;
    m_LongVehicleWeight = rOther.m_LongVehicleWeight;
