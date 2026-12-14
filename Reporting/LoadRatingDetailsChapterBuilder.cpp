@@ -545,89 +545,14 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
 
       INIT_UV_PROTOTYPE(rptMomentUnitValue, concurrentMoment, pDisplayUnits->GetMomentUnit(), false);
       using ForceEffects = pgsShearRatingArtifact::RatingForceEffects;
-      auto writeLoadDetails = [&](const pgsPointOfInterest& poi, LPCTSTR component,
-         const std::_tstring& vehicle, pgsTypes::LoadRatingType ratingType, Float64 rf,
-         const pgsShearRatingArtifact::RatingLoadDetails& loads) {
-         if (!loads.Available) return;
-         rptParagraph* title = new rptParagraph(rptStyleManager::GetHeadingStyle());
-         *pChapter << title;
-         *title << _T("MBE 4 ") << component << _T(" load details - ") << location.SetValue(POI_SPAN, poi) << rptNewLine;
-         rptParagraph* body = new rptParagraph;
-         *pChapter << body;
-         *body << _T("Rating vehicle: ") << vehicle
-            << _T("; limit state: ") << GetLimitStateString(GetLimitState(ratingType))
-            << _T("; analysis: ") << (loads.Continuous ? _T("continuous span") : _T("simple span"))
-            << _T("; section face: ") << (loads.RightFace ? _T("right") : _T("left")) << _T("; solved RF: ");
-         if (rf == DBL_MAX) *body << _T("unbounded");
-         else *body << rating_factor.SetValue(rf);
-         *body << rptNewLine
-            << _T("Component forces below are signed, unfactored effects per girder. Vehicle LL+IM includes ")
-            << _T("the applicable lane load, dynamic allowance and distribution factors. Pedestrian effects, ")
-            << _T("when included, follow the independent loading policy. Apply each listed load factor once.") << rptNewLine;
-
-         rptRcTable* components = rptStyleManager::CreateDefaultTable(5, _T("Load components and factors"));
-         *body << components << rptNewLine;
-         (*components)(0,0) << _T("Load component");
-         (*components)(0,1) << _T("Load factor");
-         (*components)(0,2) << COLHDR(_T("M"), rptMomentUnitTag, pDisplayUnits->GetMomentUnit());
-         (*components)(0,3) << COLHDR(_T("V"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
-         (*components)(0,4) << COLHDR(_T("N"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
-         RowIndexType cr = components->GetNumberOfHeaderRows();
-         auto writeEffects = [&](rptRcTable* target, RowIndexType row, ColumnIndexType col, const ForceEffects& f) {
-            (*target)(row,col) << concurrentMoment.SetValue(f.Moment);
-            (*target)(row,col + 1) << shear.SetValue(f.Shear);
-            (*target)(row,col + 2) << shear.SetValue(f.Axial);
-         };
-         auto addComponent = [&](LPCTSTR name, Float64 factor, const ForceEffects& f) {
-            (*components)(cr,0) << name;
-            (*components)(cr,1) << scalar.SetValue(factor);
-            writeEffects(components, cr++, 2, f);
-         };
-         const LPCTSTR names[] = { _T("DC"), _T("DW"), _T("CR - creep"), _T("SH - shrinkage"),
-            _T("RE - relaxation"), _T("PS - secondary prestress") };
-         ForceEffects permanent;
-         for (int c = 0; c < (loads.TimeStep ? 6 : 2); ++c)
-         {
-            addComponent(names[c], loads.Factors[c], loads.Permanent[c]);
-            permanent.Moment += loads.Factors[c] * loads.Permanent[c].Moment;
-            permanent.Shear += loads.Factors[c] * loads.Permanent[c].Shear;
-            permanent.Axial += loads.Factors[c] * loads.Permanent[c].Axial;
-         }
-         addComponent(_T("Vehicle LL+IM (including applicable lane load)"), loads.LiveLoadFactor, loads.Vehicle);
-         if (loads.IncludePedestrian) addComponent(_T("PL - pedestrian"), loads.LiveLoadFactor, loads.Pedestrian);
-
-         rptRcTable* totals = rptStyleManager::CreateDefaultTable(5, _T("Factored concurrent forces"));
-         *body << _T("Permanent effects remain fixed. The RF multiplier applies to the combined vehicle ")
-            << _T("and included pedestrian effects, in addition to the live-load factor above. ")
-            << _T("These totals retain force signs; the resistance checks apply their own sign and magnitude rules.") << rptNewLine << totals;
-         (*totals)(0,0) << _T("Factored effects");
-         (*totals)(0,1) << _T("Live-load RF multiplier");
-         (*totals)(0,2) << COLHDR(_T("M"), rptMomentUnitTag, pDisplayUnits->GetMomentUnit());
-         (*totals)(0,3) << COLHDR(_T("V"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
-         (*totals)(0,4) << COLHDR(_T("N"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
-         RowIndexType tr = totals->GetNumberOfHeaderRows();
-         (*totals)(tr,0) << _T("Permanent total");
-         (*totals)(tr,1) << _T("--");
-         writeEffects(totals, tr++, 2, permanent);
-         auto addTotals = [&](Float64 multiplier) {
-            ForceEffects live;
-            live.Moment = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Moment + loads.Pedestrian.Moment);
-            live.Shear = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Shear + loads.Pedestrian.Shear);
-            live.Axial = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Axial + loads.Pedestrian.Axial);
-            (*totals)(tr,0) << _T("Live-load total");
-            (*totals)(tr,1) << rating_factor.SetValue(multiplier);
-            writeEffects(totals, tr++, 2, live);
-            const ForceEffects total{ permanent.Moment + live.Moment, permanent.Shear + live.Shear,
-               permanent.Axial + live.Axial };
-            (*totals)(tr,0) << _T("Permanent + live total");
-            (*totals)(tr,1) << rating_factor.SetValue(multiplier);
-            writeEffects(totals, tr++, 2, total);
-         };
-         addTotals(1.0);
-         if (rf != DBL_MAX && rf != 1.0) addTotals(rf);
-         if (rf == DBL_MAX)
-            *body << rptNewLine << _T("No finite limiting RF was found; only RF = 1 force totals are shown.");
+      using LoadDetails = pgsShearRatingArtifact::RatingLoadDetails;
+      struct LoadDetailRow
+      {
+         const pgsPointOfInterest* Poi;
+         const pgsShearRatingArtifact* Artifact;
       };
+      std::vector<LoadDetailRow> loadRows;
+      bool hasTimeStep = false;
       for (const auto* rating : RatingArtifacts)
       {
          const pgsShearRatingArtifact* controlling = nullptr;
@@ -640,10 +565,129 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
             if (!artifact.HasIteratedRatingFactors()) continue;
             if (!poi.HasAttribute(POI_CRITSECTSHEAR1) && !poi.HasAttribute(POI_CRITSECTSHEAR2) &&
                 1.0 <= artifact.GetRatingFactor() && !ReportAtThisPoi(poi, controlling->GetPointOfInterest())) continue;
-            writeLoadDetails(poi, _T("vertical shear"), artifact.GetVerticalVehicleName(),
-               artifact.GetLoadRatingType(), artifact.GetVerticalRatingFactor(), artifact.GetVerticalLoadDetails());
-            writeLoadDetails(poi, _T("longitudinal reinforcement"), artifact.GetLongitudinalVehicleName(),
-               artifact.GetLoadRatingType(), artifact.GetLongitudinalRatingFactor(), artifact.GetLongitudinalLoadDetails());
+            if (!artifact.GetVerticalLoadDetails().Available && !artifact.GetLongitudinalLoadDetails().Available) continue;
+            loadRows.push_back({ &poi, &artifact });
+            hasTimeStep = hasTimeStep || artifact.GetVerticalLoadDetails().TimeStep ||
+               artifact.GetLongitudinalLoadDetails().TimeStep;
+         }
+      }
+      if (!loadRows.empty())
+      {
+         rptParagraph* body = new rptParagraph;
+         *pChapter << body;
+         *body << _T("Load-component forces below are signed, unfactored effects per girder. Vehicle LL+IM includes ")
+            << _T("the applicable lane load, dynamic allowance and distribution factors. PL denotes independently ")
+            << _T("loaded pedestrians. CR, SH, RE and PS denote creep, shrinkage, relaxation and secondary prestress. ")
+            << _T("Apply each listed load factor once. Permanent effects remain fixed; the RF multiplier additionally ")
+            << _T("scales vehicle and included pedestrian effects. Factored totals are shown at RF = 1 and the solved ")
+            << _T("component RF. Unbounded components show RF = 1 totals only. Resistance checks apply their own ")
+            << _T("sign and magnitude rules.") << rptNewLine;
+
+         rptRcTable* factorTable = rptStyleManager::CreateDefaultTable(hasTimeStep ? 9 : 5,
+            _T("MBE 4 shear rating load factors"));
+         *body << factorTable << rptNewLine;
+         (*factorTable)(0,0) << _T("Factor set");
+         (*factorTable)(0,1) << _T("Limit state");
+         const LPCTSTR factorNames[] = { _T("DC"), _T("DW"), _T("CR"), _T("SH"), _T("RE"), _T("PS") };
+         const int permanentCount = hasTimeStep ? 6 : 2;
+         for (int c = 0; c < permanentCount; ++c)
+            (*factorTable)(0,c + 2) << Sub2(symbol(gamma), factorNames[c]);
+         (*factorTable)(0,permanentCount + 2) << Sub2(symbol(gamma), _T("LL / PL"));
+         struct FactorSet
+         {
+            pgsTypes::LimitState LimitState;
+            bool TimeStep;
+            std::array<Float64, 6> Factors;
+            Float64 LiveLoadFactor;
+         };
+         std::vector<FactorSet> factorSets;
+         auto getFactorSet = [&](pgsTypes::LoadRatingType ratingType, const LoadDetails& loads) {
+            auto limitState = GetLimitState(ratingType);
+            for (size_t i = 0; i < factorSets.size(); ++i)
+            {
+               const auto& set = factorSets[i];
+               if (set.LimitState == limitState && set.TimeStep == loads.TimeStep &&
+                   set.Factors == loads.Factors && set.LiveLoadFactor == loads.LiveLoadFactor)
+                  return i + 1;
+            }
+            const size_t id = factorSets.size() + 1;
+            factorSets.push_back({ limitState, loads.TimeStep, loads.Factors, loads.LiveLoadFactor });
+            const RowIndexType row = factorTable->GetNumberOfHeaderRows() + factorSets.size() - 1;
+            (*factorTable)(row,0) << id;
+            (*factorTable)(row,1) << GetLimitStateString(limitState);
+            for (int c = 0; c < permanentCount; ++c)
+            {
+               if (c < 2 || loads.TimeStep) (*factorTable)(row,c + 2) << scalar.SetValue(loads.Factors[c]);
+               else (*factorTable)(row,c + 2) << _T("--");
+            }
+            (*factorTable)(row,permanentCount + 2) << scalar.SetValue(loads.LiveLoadFactor);
+            return id;
+         };
+
+         for (bool longitudinal : { false, true })
+         {
+            rptRcTable* loadsTable = nullptr;
+            RowIndexType row = 0;
+            for (const auto& entry : loadRows)
+            {
+               const auto& artifact = *entry.Artifact;
+               const auto& loads = longitudinal ? artifact.GetLongitudinalLoadDetails() : artifact.GetVerticalLoadDetails();
+               if (!loads.Available) continue;
+               if (!loadsTable)
+               {
+                  loadsTable = rptStyleManager::CreateDefaultTable(9, longitudinal ?
+                     _T("MBE 4 longitudinal reinforcement load details") : _T("MBE 4 vertical shear load details"));
+                  *body << loadsTable << rptNewLine;
+                  (*loadsTable)(0,0) << _T("Location");
+                  (*loadsTable)(0,1) << _T("Vehicle");
+                  (*loadsTable)(0,2) << _T("Analysis / face");
+                  (*loadsTable)(0,3) << _T("Factor set");
+                  (*loadsTable)(0,4) << _T("Load component / factored total");
+                  (*loadsTable)(0,5) << _T("Live-load RF multiplier");
+                  (*loadsTable)(0,6) << COLHDR(_T("M"), rptMomentUnitTag, pDisplayUnits->GetMomentUnit());
+                  (*loadsTable)(0,7) << COLHDR(_T("V"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+                  (*loadsTable)(0,8) << COLHDR(_T("N"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+                  row = loadsTable->GetNumberOfHeaderRows();
+               }
+               (*loadsTable)(row,0) << location.SetValue(POI_SPAN, *entry.Poi);
+               (*loadsTable)(row,1) << (longitudinal ? artifact.GetLongitudinalVehicleName() : artifact.GetVerticalVehicleName());
+               (*loadsTable)(row,2) << (loads.Continuous ? _T("Continuous") : _T("Simple"))
+                  << rptNewLine << (loads.RightFace ? _T("Right face") : _T("Left face"));
+               (*loadsTable)(row,3) << getFactorSet(artifact.GetLoadRatingType(), loads);
+               auto addEffects = [&](LPCTSTR name, const ForceEffects& f, bool scaled, Float64 multiplier = 1.0) {
+                  (*loadsTable)(row,4) << name;
+                  if (scaled) (*loadsTable)(row,5) << rating_factor.SetValue(multiplier);
+                  else (*loadsTable)(row,5) << _T("--");
+                  (*loadsTable)(row,6) << concurrentMoment.SetValue(f.Moment);
+                  (*loadsTable)(row,7) << shear.SetValue(f.Shear);
+                  (*loadsTable)(row,8) << shear.SetValue(f.Axial);
+                  ++row;
+               };
+               ForceEffects permanent;
+               for (int c = 0; c < (loads.TimeStep ? 6 : 2); ++c)
+               {
+                  addEffects(factorNames[c], loads.Permanent[c], false);
+                  permanent.Moment += loads.Factors[c] * loads.Permanent[c].Moment;
+                  permanent.Shear += loads.Factors[c] * loads.Permanent[c].Shear;
+                  permanent.Axial += loads.Factors[c] * loads.Permanent[c].Axial;
+               }
+               addEffects(_T("Vehicle LL+IM"), loads.Vehicle, false);
+               if (loads.IncludePedestrian) addEffects(_T("PL"), loads.Pedestrian, false);
+               addEffects(_T("Factored permanent total"), permanent, false);
+               auto addTotals = [&](Float64 multiplier) {
+                  ForceEffects live;
+                  live.Moment = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Moment + loads.Pedestrian.Moment);
+                  live.Shear = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Shear + loads.Pedestrian.Shear);
+                  live.Axial = multiplier * loads.LiveLoadFactor * (loads.Vehicle.Axial + loads.Pedestrian.Axial);
+                  addEffects(_T("Factored live-load total"), live, true, multiplier);
+                  const ForceEffects total{ permanent.Moment + live.Moment, permanent.Shear + live.Shear,
+                     permanent.Axial + live.Axial };
+                  addEffects(_T("Factored permanent + live total"), total, true, multiplier);
+               };
+               addTotals(1.0);
+               const Float64 rf = longitudinal ? artifact.GetLongitudinalRatingFactor() : artifact.GetVerticalRatingFactor();
+               if (rf != DBL_MAX && rf != 1.0) addTotals(rf);
+            }
          }
       }
    }
