@@ -104,6 +104,10 @@ void CRatingDescriptionPage::OnSpecificationChanged()
 {
    CRatingDialog* pParent = (CRatingDialog*)GetParent();
    pParent->UpdatePageLayout();
+   BOOL enabled = WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= GetSpecVersion();
+   GetDlgItem(IDC_MBE_ZERO_STRAIN)->EnableWindow(enabled);
+   GetDlgItem(IDC_MBE_SIZE_EFFECT)->EnableWindow(enabled);
+   GetDlgItem(IDC_MBE_REDUCED_K)->EnableWindow(enabled);
 }
 
 void CRatingDescriptionPage::OnBnClickedUseCurrentVersion()

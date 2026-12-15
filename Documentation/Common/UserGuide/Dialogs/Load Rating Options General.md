@@ -13,3 +13,9 @@ Define the general load rating parameters
 
 
 
+
+
+Optional MBE Fourth Edition allowances are selected in the General tab of the Load Rating Criteria library entry. The selected criteria control these choices for the project.
+
+
+

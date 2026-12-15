@@ -35,7 +35,7 @@
 #include <EAF/EAFDisplayUnits.h>
 
 
-#define CURRENT_VERSION 4.0
+#define CURRENT_VERSION 5.0
 
 CLiveLoadFactorModel::CLiveLoadFactorModel()
 {
@@ -2383,6 +2383,10 @@ bool RatingLibraryEntry::SaveMe(WBFL::System::IStructuredSave* pSave)
    pSave->Property(_T("UseCurrentSpecification"), m_bUseCurrentSpecification); // added in version 3
    pSave->Property(_T("SpecificationVersion"), WBFL::LRFD::MBEManager::GetEditionAsString(m_SpecificationVersion,true));
 
+   pSave->Property(_T("UseUncrackedMCFTAllowance"), m_bUseUncrackedMCFTAllowance);
+   pSave->Property(_T("NeglectPrestressSizeEffect"), m_bNeglectPrestressSizeEffect);
+   pSave->Property(_T("UseReducedDemandK"), m_bUseReducedDemandK);
+
    //pSave->Property(_T("AlwaysRate"), m_bAlwaysRate); // removed in version 4
 
    pSave->BeginUnit(_T("LiveLoadFactors_Design_Inventory"),1.0);
@@ -2544,6 +2548,20 @@ bool RatingLibraryEntry::LoadMe(WBFL::System::IStructuredLoad* pLoad)
    catch(...)
    {
       THROW_LOAD(InvalidFileFormat,pLoad);
+   }
+
+   // Older criteria do not authorize the optional Fourth Edition allowances.
+   m_bUseUncrackedMCFTAllowance = false;
+   m_bNeglectPrestressSizeEffect = false;
+   m_bUseReducedDemandK = false;
+   if (5.0 <= version)
+   {
+      if (!pLoad->Property(_T("UseUncrackedMCFTAllowance"), &m_bUseUncrackedMCFTAllowance) ||
+          !pLoad->Property(_T("NeglectPrestressSizeEffect"), &m_bNeglectPrestressSizeEffect) ||
+          !pLoad->Property(_T("UseReducedDemandK"), &m_bUseReducedDemandK))
+      {
+         THROW_LOAD(InvalidFileFormat, pLoad);
+      }
    }
 
    // option to always rate after a design was removed in version 4
@@ -2818,6 +2836,27 @@ bool RatingLibraryEntry::Compare(const RatingLibraryEntry& rOther, std::vector<s
       vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Rating Criteria Basis"), WBFL::LRFD::MBEManager::GetEditionAsString(m_SpecificationVersion), WBFL::LRFD::MBEManager::GetEditionAsString(rOther.m_SpecificationVersion)));
    }
 
+   if (m_bUseUncrackedMCFTAllowance != rOther.m_bUseUncrackedMCFTAllowance)
+   {
+      RETURN_ON_DIFFERENCE;
+      vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Zero strain in uncracked sections (MBE 6A.5.8)"),
+         m_bUseUncrackedMCFTAllowance ? _T("Allowed") : _T("Not allowed"), rOther.m_bUseUncrackedMCFTAllowance ? _T("Allowed") : _T("Not allowed")));
+   }
+
+   if (m_bNeglectPrestressSizeEffect != rOther.m_bNeglectPrestressSizeEffect)
+   {
+      RETURN_ON_DIFFERENCE;
+      vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Neglect size effect for qualifying prestressed sections (MBE 6A.5.8)"),
+         m_bNeglectPrestressSizeEffect ? _T("Allowed") : _T("Not allowed"), rOther.m_bNeglectPrestressSizeEffect ? _T("Allowed") : _T("Not allowed")));
+   }
+
+   if (m_bUseReducedDemandK != rOther.m_bUseReducedDemandK)
+   {
+      RETURN_ON_DIFFERENCE;
+      vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Recalculate K using reduced rating demand (MBE C6A.5.6)"),
+         m_bUseReducedDemandK ? _T("Allowed") : _T("Not allowed"), rOther.m_bUseReducedDemandK ? _T("Allowed") : _T("Not allowed")));
+   }
+
    if ( WBFL::LRFD::MBEManager::GetEdition() < WBFL::LRFD::MBEManager::Edition::SecondEditionWith2013Interims)
    {
       int n = (int)pgsTypes::lrLoadRatingTypeCount;
@@ -2992,6 +3031,14 @@ void RatingLibraryEntry::Report(rptChapter* pChapter, std::shared_ptr<IEAFDispla
    *pPara << Bold(_T("Description: ")) << GetDescription() << rptNewLine;
    *pPara << Bold(_T("Based on:  ")) << WBFL::LRFD::MBEManager::GetSpecificationName() << _T(", ") << WBFL::LRFD::MBEManager::GetEditionAsString();
 
+
+   if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= GetSpecificationVersion())
+   {
+      *pPara << rptNewLine;
+      *pPara << _T("Zero strain in uncracked sections (MBE 6A.5.8): ") << (UseUncrackedMCFTAllowance() ? _T("Allowed") : _T("Not allowed")) << rptNewLine;
+      *pPara << _T("Neglect size effect for qualifying prestressed sections (MBE 6A.5.8): ") << (NeglectPrestressSizeEffect() ? _T("Allowed") : _T("Not allowed")) << rptNewLine;
+      *pPara << _T("Recalculate K using reduced rating demand (MBE C6A.5.6): ") << (UseReducedDemandK() ? _T("Allowed") : _T("Not allowed")) << rptNewLine;
+   }
 
    pPara = new rptParagraph(rptStyleManager::GetSubheadingStyle());
    *pChapter << pPara;

@@ -145,6 +145,10 @@ void CRatingDialog::ExchangeDescriptionData(CDataExchange* pDX)
    // specification type
    DDX_CBItemData(pDX,IDC_SPECIFICATION,m_Entry.m_SpecificationVersion);
    DDX_Check_Bool(pDX, IDC_USE_CURRENT_VERSION, m_Entry.m_bUseCurrentSpecification);
+   DDX_Check_Bool(pDX, IDC_MBE_ZERO_STRAIN, m_Entry.m_bUseUncrackedMCFTAllowance);
+   DDX_Check_Bool(pDX, IDC_MBE_SIZE_EFFECT, m_Entry.m_bNeglectPrestressSizeEffect);
+   DDX_Check_Bool(pDX, IDC_MBE_REDUCED_K, m_Entry.m_bUseReducedDemandK);
+
 
    if (pDX->m_bSaveAndValidate)
    {

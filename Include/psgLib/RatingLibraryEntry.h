@@ -260,6 +260,14 @@ public:
    WBFL::LRFD::MBEManager::Edition GetSpecificationVersion() const;
 
    // For use with LRFR before LRFR2013
+   // Optional Fourth Edition allowances selected by the rating criteria.
+   void UseUncrackedMCFTAllowance(bool enabled) { m_bUseUncrackedMCFTAllowance = enabled; }
+   bool UseUncrackedMCFTAllowance() const { return m_bUseUncrackedMCFTAllowance; }
+   void NeglectPrestressSizeEffect(bool enabled) { m_bNeglectPrestressSizeEffect = enabled; }
+   bool NeglectPrestressSizeEffect() const { return m_bNeglectPrestressSizeEffect; }
+   void UseReducedDemandK(bool enabled) { m_bUseReducedDemandK = enabled; }
+   bool UseReducedDemandK() const { return m_bUseReducedDemandK; }
+
    void SetLiveLoadFactorModel(pgsTypes::LoadRatingType ratingType,const CLiveLoadFactorModel& model);
    const CLiveLoadFactorModel& GetLiveLoadFactorModel(pgsTypes::LoadRatingType ratingType) const;
 
@@ -291,6 +299,10 @@ private:
    bool m_bUseCurrentSpecification;
    WBFL::LRFD::MBEManager::Edition m_SpecificationVersion;
    std::_tstring m_Description;
+   bool m_bUseUncrackedMCFTAllowance = false;
+   bool m_bNeglectPrestressSizeEffect = false;
+   bool m_bUseReducedDemandK = false;
+
 
    // for use with LRFR before 2013
    std::array<CLiveLoadFactorModel, pgsTypes::lrLoadRatingTypeCount> m_LiveLoadFactorModels; // index is pgsTypes::LoadRatingType excluding lrPermit_Special
