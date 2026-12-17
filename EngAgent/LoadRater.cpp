@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -1075,8 +1075,37 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
             if (gLL * live.Moment != 0) transitions.push_back(-dead.Moment / (gLL * live.Moment));
             if (gLL * live.Axial != 0) transitions.push_back(-dead.Axial / (gLL * live.Axial));
             if (gLL * live.Shear != 0) transitions.push_back(-dead.Shear / (gLL * live.Shear));
-            Float64 vrf = WBFL::LRFD::RatingSolver::Solve([&](Float64 rf) { return evaluate(rf, false, nullptr, nullptr); }, transitions, verticalRF);
-            Float64 lrf = WBFL::LRFD::RatingSolver::Solve([&](Float64 rf) { return evaluate(rf, true, nullptr, nullptr); }, transitions, longitudinalRF);
+            WBFL::LRFD::RatingSolver::Result verticalSolution, longitudinalSolution;
+            Float64 vrf = WBFL::LRFD::RatingSolver::Solve([&](Float64 rf) { return evaluate(rf, false, nullptr, nullptr); }, transitions, verticalRF, &verticalSolution);
+            Float64 lrf = WBFL::LRFD::RatingSolver::Solve([&](Float64 rf) { return evaluate(rf, true, nullptr, nullptr); }, transitions, longitudinalRF, &longitudinalSolution);
+            auto saveSolution = [&](const WBFL::LRFD::RatingSolver::Result& solved, bool isLongitudinal,
+                                    const SHEARCAPACITYDETAILS& details, const pgsLongReinfShearArtifact* tie) {
+               pgsShearRatingArtifact::RatingSolutionDetails result;
+               result.Available = true;
+               result.Solver = solved;
+               result.Valid = details.ShearInRange;
+               result.Applicable = !isLongitudinal || (tie && tie->IsApplicable());
+               if (result.Valid)
+               {
+                  result.TensionBottom = details.bTensionBottom;
+                  result.Beta = details.Beta;
+                  result.Theta = details.Theta;
+                  result.Modifier = modifier;
+                  result.PhiV = details.Phi;
+                  result.PhiM = details.PhiMu;
+                  result.PhiN = details.Nu < 0 ? 0.75 : 1.0;
+                  result.Dv = details.dv;
+                  result.Vs = isLongitudinal ? Min(details.Vs, details.Vu / details.Phi) : details.Vs;
+                  result.Vp = details.Vp;
+                  if (result.Applicable)
+                  {
+                     result.Resistance = isLongitudinal ? modifier * tie->GetCapacityForce() : modifier * details.Phi * details.Vn;
+                     result.Demand = isLongitudinal ? tie->GetDemandForce() : fabs(dead.Shear + solved.RatingFactor * gLL * live.Shear);
+                     result.Reserve = result.Resistance - result.Demand;
+                  }
+               }
+               return result;
+            };
             if (firstVertical || vrf < verticalRF)
             {
                firstVertical = false;
@@ -1093,6 +1122,14 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
                shear->SetRelaxationShear(shears[4]); shear->SetSecondaryEffectsShear(shears[5]);
                shear->SetLiveLoadFactor(gLL); shear->SetLiveLoadShear(live.Shear);
                shear->SetVerticalLoadDetails(saveLoadDetails());
+               if (vrf != DBL_MAX) shear->SetVerticalSolution(saveSolution(verticalSolution, false, details, nullptr));
+               else
+               {
+                  pgsShearRatingArtifact::RatingSolutionDetails result;
+                  result.Available = true;
+                  result.Solver = verticalSolution;
+                  shear->SetVerticalSolution(result);
+               }
             }
             if (firstLongitudinal || lrf < longitudinalRF)
             {
@@ -1103,6 +1140,18 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
                longitudinal->SetVehicleName(names[truck]);
                shear->SetLongitudinalVehicle(truck, names[truck], loads->GetVehicleWeight(llType, truck));
                shear->SetLongitudinalLoadDetails(saveLoadDetails());
+               pgsShearRatingArtifact::RatingSolutionDetails result;
+               result.Available = true;
+               result.Solver = longitudinalSolution;
+               result.Applicable = longitudinal->IsApplicable();
+               if (lrf != DBL_MAX)
+               {
+                  SHEARCAPACITYDETAILS details;
+                  pgsLongReinfShearArtifact finalTie;
+                  evaluate(lrf, true, &details, &finalTie);
+                  result = saveSolution(longitudinalSolution, true, details, &finalTie);
+               }
+               shear->SetLongitudinalSolution(result);
             }
          }
       }
@@ -2055,3 +2104,4 @@ void special_transform(std::shared_ptr<IBridge> pBridge,std::shared_ptr<IPointOf
       }
    }
 }
+

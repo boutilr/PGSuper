@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -414,6 +414,8 @@ void pgsShearRatingArtifact::MakeCopy(const pgsShearRatingArtifact& rOther)
 {
    m_VerticalLoadDetails = rOther.m_VerticalLoadDetails;
    m_LongitudinalLoadDetails = rOther.m_LongitudinalLoadDetails;
+   m_VerticalSolution = rOther.m_VerticalSolution;
+   m_LongitudinalSolution = rOther.m_LongitudinalSolution;
    m_LongVehicleIndex = rOther.m_LongVehicleIndex;
    m_LongVehicleName = rOther.m_LongVehicleName;
    m_LongVehicleWeight = rOther.m_LongVehicleWeight;
@@ -452,3 +454,4 @@ void pgsShearRatingArtifact::MakeAssignment(const pgsShearRatingArtifact& rOther
 {
    MakeCopy( rOther );
 }
+

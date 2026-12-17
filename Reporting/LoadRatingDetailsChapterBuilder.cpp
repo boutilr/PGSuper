@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -21,6 +21,8 @@
 ///////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include <iomanip>
+#include <sstream>
 #include <LRFD/MBEManager.h>
 #include <Reporting\LoadRatingDetailsChapterBuilder.h>
 #include <Reporting\LoadRatingReportSpecificationBuilder.h>
@@ -534,7 +536,7 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
             const auto& artifact = entry.second;
             if (!artifact.HasIteratedRatingFactors()) continue;
             (*detail)(r,0) << location.SetValue(POI_SPAN, entry.first);
-            (*detail)(r,1) << GetLimitStateString(GetLimitState(artifact.GetLoadRatingType()));
+            (*detail)(r,1) << GetLimitStateString(GetStrengthLimitStateType(artifact.GetLoadRatingType()));
             (*detail)(r,2) << artifact.GetVerticalVehicleName();
             (*detail)(r,3) << artifact.GetLongitudinalVehicleName();
             (*detail)(r,4) << rating_factor.SetValue(artifact.GetVerticalRatingFactor());
@@ -580,7 +582,7 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
             << _T("loaded pedestrians. CR, SH, RE and PS denote creep, shrinkage, relaxation and secondary prestress. ")
             << _T("Apply each listed load factor once. Permanent effects remain fixed; the RF multiplier additionally ")
             << _T("scales vehicle and included pedestrian effects. Factored totals are shown at RF = 1 and the solved ")
-            << _T("component RF. Unbounded components show RF = 1 totals only. Resistance checks apply their own ")
+            << _T("component RF. Components with no failing sample through the search limit show RF = 1 totals only. Resistance checks apply their own ")
             << _T("sign and magnitude rules.") << rptNewLine;
 
          rptRcTable* factorTable = rptStyleManager::CreateDefaultTable(hasTimeStep ? 9 : 5,
@@ -602,7 +604,7 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
          };
          std::vector<FactorSet> factorSets;
          auto getFactorSet = [&](pgsTypes::LoadRatingType ratingType, const LoadDetails& loads) {
-            auto limitState = GetLimitState(ratingType);
+            auto limitState = GetStrengthLimitStateType(ratingType);
             for (size_t i = 0; i < factorSets.size(); ++i)
             {
                const auto& set = factorSets[i];
@@ -687,6 +689,121 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
                addTotals(1.0);
                const Float64 rf = longitudinal ? artifact.GetLongitudinalRatingFactor() : artifact.GetVerticalRatingFactor();
                if (rf != DBL_MAX && rf != 1.0) addTotals(rf);
+            }
+         }
+
+         *body << _T("Final checks below use each component's own RF and governing vehicle, analysis and face ")
+            << _T("identified in the load tables. Resistance and demand are factored forces; reserve is resistance ")
+            << _T("minus demand. The resistance modifier is max(0.85, condition factor times shear system factor). ")
+            << _T("Phi V, M and N are the shear, moment and axial resistance factors used in the check. ")
+            << _T("Vs for the longitudinal check is limited to Vu / Phi V. ")
+            << _T("A converged solution retains the passing side of a passing/failing RF bracket; its force reserve ")
+            << _T("need not be zero at a force reversal. A governing-bound stop is screening, not convergence. ")
+            << _T("No failing sample through RF = 1e6 does not prove unlimited capacity. ")
+            << _T("Individual trials are omitted from this report.") << rptNewLine;
+
+         rptRcTable* finalTable = rptStyleManager::CreateDefaultTable(8, _T("MBE 4 final shear rating checks"));
+         rptRcTable* parameterTable = rptStyleManager::CreateDefaultTable(9, _T("MBE 4 final shear resistance parameters"));
+         rptRcTable* solverTable = rptStyleManager::CreateDefaultTable(8, _T("MBE 4 shear RF solution verification"));
+         *body << finalTable << rptNewLine << parameterTable << rptNewLine << solverTable << rptNewLine;
+         (*finalTable)(0,0) << _T("Location");
+         (*finalTable)(0,1) << _T("Check / tension side");
+         (*finalTable)(0,2) << _T("RF");
+         (*finalTable)(0,3) << COLHDR(_T("Resistance"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+         (*finalTable)(0,4) << COLHDR(_T("Demand"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+         (*finalTable)(0,5) << COLHDR(_T("Reserve"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+         (*finalTable)(0,6) << symbol(beta);
+         (*finalTable)(0,7) << COLHDR(symbol(theta), rptAngleUnitTag, pDisplayUnits->GetAngleUnit());
+         const LPCTSTR parameterNames[] = { _T("Location"), _T("Check"), _T("Resistance modifier"),
+            _T("Phi V"), _T("Phi M"), _T("Phi N") };
+         for (int c = 0; c < 6; ++c) (*parameterTable)(0,c) << parameterNames[c];
+         (*parameterTable)(0,6) << COLHDR(_T("dv"), rptLengthUnitTag, pDisplayUnits->GetSpanLengthUnit());
+         (*parameterTable)(0,7) << COLHDR(_T("Vs"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+         (*parameterTable)(0,8) << COLHDR(_T("Vp"), rptForceUnitTag, pDisplayUnits->GetShearUnit());
+         const LPCTSTR solverNames[] = { _T("Location"), _T("Check"), _T("Termination"), _T("Evaluations"),
+            _T("Lower RF (passing)"), _T("Upper RF (failing)"), _T("Bracket width"), _T("RF tolerance") };
+         for (int c = 0; c < 8; ++c) (*solverTable)(0,c) << solverNames[c];
+         INIT_UV_PROTOTYPE(rptAngleUnitValue, finalAngle, pDisplayUnits->GetAngleUnit(), false);
+         INIT_UV_PROTOTYPE(rptLengthUnitValue, finalLength, pDisplayUnits->GetSpanLengthUnit(), false);
+         auto precise = [](Float64 value) {
+            std::_tostringstream out;
+            out << std::scientific << std::setprecision(10) << value;
+            return out.str();
+         };
+         using Termination = WBFL::LRFD::RatingSolver::Termination;
+         auto terminationName = [](Termination status) -> LPCTSTR {
+            switch (status)
+            {
+            case Termination::Converged: return _T("Converged (RF tolerance)");
+            case Termination::PermanentLoadFailure: return _T("Permanent loads fail");
+            case Termination::GoverningBound: return _T("Governing-bound screening");
+            case Termination::SearchLimit: return _T("No failing sample through RF = 1e6");
+            case Termination::IterationLimit: return _T("Iteration limit reached");
+            default: return _T("Not evaluated");
+            }
+         };
+         RowIndexType solutionRow = finalTable->GetNumberOfHeaderRows();
+         for (const auto& entry : loadRows)
+         {
+            const auto& artifact = *entry.Artifact;
+            for (bool longitudinal : { false, true })
+            {
+               const auto& solution = longitudinal ? artifact.GetLongitudinalSolution() : artifact.GetVerticalSolution();
+               if (!solution.Available) continue;
+               const auto& solved = solution.Solver;
+               LPCTSTR check = longitudinal ? _T("Longitudinal") : _T("Vertical");
+               (*finalTable)(solutionRow,0) << location.SetValue(POI_SPAN, *entry.Poi);
+               (*parameterTable)(solutionRow,0) << location.SetValue(POI_SPAN, *entry.Poi);
+               (*solverTable)(solutionRow,0) << location.SetValue(POI_SPAN, *entry.Poi);
+               (*finalTable)(solutionRow,1) << check;
+               (*parameterTable)(solutionRow,1) << check;
+               (*solverTable)(solutionRow,1) << check;
+               (*finalTable)(solutionRow,2) << rating_factor.SetValue(solved.RatingFactor);
+               const bool hasFinalState = solved.RatingFactor != DBL_MAX && solution.Valid;
+               if (hasFinalState)
+               {
+                  (*finalTable)(solutionRow,1) << rptNewLine << (solution.TensionBottom ? _T("Bottom") : _T("Top"));
+                  if (solution.Applicable)
+                  {
+                     (*finalTable)(solutionRow,3) << shear.SetValue(solution.Resistance);
+                     (*finalTable)(solutionRow,4) << shear.SetValue(solution.Demand);
+                     (*finalTable)(solutionRow,5) << shear.SetValue(solution.Reserve);
+                  }
+                  else for (int c = 3; c < 6; ++c) (*finalTable)(solutionRow,c) << _T("N/A");
+                  (*finalTable)(solutionRow,6) << scalar.SetValue(solution.Beta);
+                  (*finalTable)(solutionRow,7) << finalAngle.SetValue(solution.Theta);
+                  (*parameterTable)(solutionRow,2) << scalar.SetValue(solution.Modifier);
+                  (*parameterTable)(solutionRow,3) << scalar.SetValue(solution.PhiV);
+                  if (longitudinal)
+                  {
+                     (*parameterTable)(solutionRow,4) << scalar.SetValue(solution.PhiM);
+                     (*parameterTable)(solutionRow,5) << scalar.SetValue(solution.PhiN);
+                  }
+                  else for (int c = 4; c < 6; ++c) (*parameterTable)(solutionRow,c) << _T("--");
+                  (*parameterTable)(solutionRow,6) << finalLength.SetValue(solution.Dv);
+                  (*parameterTable)(solutionRow,7) << shear.SetValue(solution.Vs);
+                  (*parameterTable)(solutionRow,8) << shear.SetValue(solution.Vp);
+               }
+               else
+               {
+                  for (int c = 3; c < 8; ++c) (*finalTable)(solutionRow,c) << _T("--");
+                  for (int c = 2; c < 9; ++c) (*parameterTable)(solutionRow,c) << _T("--");
+               }
+               if (solved.RatingFactor != DBL_MAX && !solution.Valid)
+                  (*solverTable)(solutionRow,2) << _T("Shear parameters out of range at returned RF");
+               else if (!solution.Applicable)
+                  (*solverTable)(solutionRow,2) << _T("Longitudinal check not applicable");
+               else (*solverTable)(solutionRow,2) << terminationName(solved.Status);
+               (*solverTable)(solutionRow,3) << solved.Evaluations;
+               if (solved.HasBracket)
+               {
+                  (*solverTable)(solutionRow,4) << precise(solved.Lower);
+                  (*solverTable)(solutionRow,5) << precise(solved.Upper);
+                  (*solverTable)(solutionRow,6) << precise(solved.Upper - solved.Lower);
+                  (*solverTable)(solutionRow,7) << precise(solved.Tolerance);
+               }
+               else for (int c = 4; c < 8; ++c) (*solverTable)(solutionRow,c) << _T("--");
+               ++solutionRow;
             }
          }
       }
@@ -1216,3 +1333,4 @@ bool CLoadRatingDetailsChapterBuilder::ReportAtThisPoi(const pgsPointOfInterest&
       return false;
    }
 }
+

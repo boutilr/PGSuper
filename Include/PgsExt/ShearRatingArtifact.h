@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -23,6 +23,7 @@
 #pragma once
 #include <array>
 #include <cfloat>
+#include <LRFD/RatingSolver.h>
 
 #include <PgsExt\PgsExtExp.h>
 #include <PgsExt\ReportPointOfInterest.h>
@@ -68,6 +69,33 @@ public:
       RatingForceEffects Pedestrian;
       Float64 LiveLoadFactor = 1;
    };
+
+   // Final checks at each component's own RF, not the RF = 1 design check.
+   struct RatingSolutionDetails
+   {
+      bool Available = false;
+      bool Valid = false;
+      bool Applicable = true;
+      bool TensionBottom = false;
+      WBFL::LRFD::RatingSolver::Result Solver;
+      Float64 Resistance = 0;
+      Float64 Demand = 0;
+      Float64 Reserve = 0;
+      Float64 Beta = 0;
+      Float64 Theta = 0;
+      Float64 Modifier = 1;
+      Float64 PhiV = 1;
+      Float64 PhiM = 1;
+      Float64 PhiN = 1;
+      Float64 Dv = 0;
+      Float64 Vs = 0;
+      Float64 Vp = 0;
+   };
+
+   void SetVerticalSolution(const RatingSolutionDetails& details) { m_VerticalSolution = details; }
+   void SetLongitudinalSolution(const RatingSolutionDetails& details) { m_LongitudinalSolution = details; }
+   const RatingSolutionDetails& GetVerticalSolution() const { return m_VerticalSolution; }
+   const RatingSolutionDetails& GetLongitudinalSolution() const { return m_LongitudinalSolution; }
 
    void SetVerticalLoadDetails(const RatingLoadDetails& details) { m_VerticalLoadDetails = details; }
    void SetLongitudinalLoadDetails(const RatingLoadDetails& details) { m_LongitudinalLoadDetails = details; }
@@ -172,6 +200,8 @@ protected:
 
    RatingLoadDetails m_VerticalLoadDetails;
    RatingLoadDetails m_LongitudinalLoadDetails;
+   RatingSolutionDetails m_VerticalSolution;
+   RatingSolutionDetails m_LongitudinalSolution;
 
    VehicleIndexType m_LongVehicleIndex = INVALID_INDEX;
    std::_tstring m_LongVehicleName;
@@ -210,3 +240,4 @@ protected:
    Float64 m_Vllim;
    pgsHorizontalShearArtifact m_HorizShearArtifact;
 };
+
