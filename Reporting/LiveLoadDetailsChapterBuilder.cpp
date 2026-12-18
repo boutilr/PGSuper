@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -485,6 +485,11 @@ void CLiveLoadDetailsChapterBuilder::ReportLiveLoad(std::shared_ptr<WBFL::EAF::B
    else if ( ll_applicability == pgsTypes::llaNegMomentAndInteriorPierReaction  )
    {
       *pPara << _T("Usage: Use only for negative moments and interior pier reactions") << rptNewLine;
+   }
+   else if (ll_applicability == pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction)
+   {
+      *pPara << _T("Usage: Negative moments and shear between points of contraflexure, and interior pier reactions.") << rptNewLine
+         << _T("Contraflexure boundaries: uniform-load analysis.") << rptNewLine;
    }
    else if ( ll_applicability == pgsTypes::llaContraflexure  )
    {

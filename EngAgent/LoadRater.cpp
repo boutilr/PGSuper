@@ -241,7 +241,8 @@ void pgsLoadRater::FlexureRating(const CGirderKey& girderKey, const PoiList& vPo
       for (VehicleIndexType vehicleIdx = startVehicleIdx; vehicleIdx <= endVehicleIdx; vehicleIdx++)
       {
          pgsTypes::LiveLoadApplicabilityType applicability = pProductLoads->GetLiveLoadApplicability(llType, vehicleIdx);
-         if (applicability == pgsTypes::llaNegMomentAndInteriorPierReaction)
+         if (applicability == pgsTypes::llaNegMomentAndInteriorPierReaction ||
+             applicability == pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction)
          {
             // we are processing positive moments and the live load vehicle is only applicable to negative moments
             bCheckPositiveMomentYieldStress = false;

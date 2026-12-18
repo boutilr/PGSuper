@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -156,6 +156,9 @@ BOOL CLiveLoadDlg::OnInitDialog()
 
    idx = pCB->AddString(LiveLoadLibraryEntry::GetApplicabilityType(pgsTypes::llaNegMomentAndInteriorPierReaction));
    pCB->SetItemData(idx,pgsTypes::llaNegMomentAndInteriorPierReaction);
+
+   idx = pCB->AddString(LiveLoadLibraryEntry::GetApplicabilityType(pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction));
+   pCB->SetItemData(idx,pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction);
 
 
 	CDialog::OnInitDialog();

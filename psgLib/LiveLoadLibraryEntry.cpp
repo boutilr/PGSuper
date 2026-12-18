@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -72,7 +72,7 @@ m_VariableAxleIndex(INVALID_INDEX)
 //======================== OPERATIONS =======================================
 bool LiveLoadLibraryEntry::SaveMe(WBFL::System::IStructuredSave* pSave)
 {
-   pSave->BeginUnit(_T("LiveLoadLibraryEntry"), 2.0);
+   pSave->BeginUnit(_T("LiveLoadLibraryEntry"), 3.0);
 
    pSave->Property(_T("Name"),this->GetName().c_str());
    pSave->Property(_T("IsNotional"), m_IsNotional);
@@ -109,7 +109,7 @@ bool LiveLoadLibraryEntry::LoadMe(WBFL::System::IStructuredLoad* pLoad)
    if(pLoad->BeginUnit(_T("LiveLoadLibraryEntry")))
    {
       Float64 version = pLoad->GetVersion();
-      if (2.0 < version)
+      if (version < 1.0 || 3.0 < version)
          THROW_LOAD(BadVersion,pLoad);
 
       std::_tstring name;
@@ -121,9 +121,15 @@ bool LiveLoadLibraryEntry::LoadMe(WBFL::System::IStructuredLoad* pLoad)
       if(!pLoad->Property(_T("IsNotional"), &m_IsNotional))
          THROW_LOAD(InvalidFileFormat,pLoad);
 
+      m_LiveLoadApplicabilityType = pgsTypes::llaEntireStructure;
       if ( 1.0 < version ) // added version 2.0
       {
          if(!pLoad->Property(_T("LiveLoadApplicabilityType"), (Int16*)&m_LiveLoadApplicabilityType))
+            THROW_LOAD(InvalidFileFormat,pLoad);
+         // Version 3 adds the explicit moment/shear contraflexure usage.
+         const auto last = version < 3.0 ? pgsTypes::llaNegMomentAndInteriorPierReaction :
+            pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction;
+         if (m_LiveLoadApplicabilityType < pgsTypes::llaEntireStructure || last < m_LiveLoadApplicabilityType)
             THROW_LOAD(InvalidFileFormat,pLoad);
       }
 
@@ -230,6 +236,10 @@ CString LiveLoadLibraryEntry::GetApplicabilityType(pgsTypes::LiveLoadApplicabili
 
    case pgsTypes::llaNegMomentAndInteriorPierReaction:
       lpszApplicability = _T("Use only for negative moments and interior pier reactions");
+      break;
+
+   case pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction:
+      lpszApplicability = _T("Use only for negative moments and shear between points of contraflexure and interior pier reactions");
       break;
 
    default:

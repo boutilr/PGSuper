@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -422,7 +422,7 @@ typedef struct pgsTypes
       lltLiveLoadTypeCount
    } LiveLoadType;
 
-   typedef enum LiveLoadApplicabilityType { llaEntireStructure, llaContraflexure, llaNegMomentAndInteriorPierReaction } LiveLoadApplicabilityType;
+   typedef enum LiveLoadApplicabilityType { llaEntireStructure = 0, llaContraflexure = 1, llaNegMomentAndInteriorPierReaction = 2, llaContraflexureMomentShearAndInteriorPierReaction = 3 } LiveLoadApplicabilityType;
 
    typedef enum DebondLengthControl   // which criteria controlled for max debond length
    {mdbDefault, mbdFractional, mdbHardLength} DebondLengthControl;

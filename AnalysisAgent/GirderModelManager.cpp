@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -126,13 +126,15 @@ static CComBSTR gs_LiveLoadNames[] =
 
 inline LiveLoadApplicabilityType ConvertLiveLoadApplicabilityType(pgsTypes::LiveLoadApplicabilityType type)
 {
-   // LBAM enums have a value of 1 more than the pgsTypes enum
+   if (type == pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction) return llaContraflexureMomentShearAndInteriorPierReaction;
+   // The original three LBAM values are one greater than their pgsTypes values.
    return (LiveLoadApplicabilityType)(((int)type) + 1);
 }
 
 inline pgsTypes::LiveLoadApplicabilityType ConvertLiveLoadApplicabilityType(LiveLoadApplicabilityType type)
 {
    if (type == llaMBE4PermitLane) return pgsTypes::llaEntireStructure;
+   if (type == llaContraflexureMomentShearAndInteriorPierReaction) return pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction;
    // LBAM enums have a value of 1 more than the pgsTypes enum
    return (pgsTypes::LiveLoadApplicabilityType)(((int)type) - 1);
 }
@@ -10257,12 +10259,20 @@ void CGirderModelManager::AddUserTruck(const std::_tstring& strLLName,std::share
       bool excludesOtherTraffic = llType == pgsTypes::lltPermitRating_Special &&
          pRatingSpec->GetSpecialPermitType() == pgsTypes::ptSingleTripWithEscort;
       bool accompanyingTraffic = !excludesOtherTraffic && (adtt < 0 || 500 < adtt);
-      vehicular_load->put_Applicability(accompanyingTraffic ? llaMBE4PermitLane : llaEntireStructure);
-      vehicular_load->put_Configuration(accompanyingTraffic ? vlcTruckPlusLane : vlcTruckOnly);
-      Float64 weight = WBFL::Units::ConvertToSysUnits(0.2, WBFL::Units::Measure::Kip);
-      Float64 length = WBFL::Units::ConvertToSysUnits(1.0, WBFL::Units::Measure::Feet);
-      vehicular_load->put_LaneLoad(accompanyingTraffic ? weight / length : 0.0);
-      vehicular_load->put_IMLane(1.0); // dynamic load allowance applies to the truck only
+      // Explicit moment/shear entries retain their configured loading. Escort
+      // exclusion still removes accompanying traffic for this usage.
+      const bool explicitMomentShear = ll_entry->GetLiveLoadApplicabilityType() ==
+         pgsTypes::llaContraflexureMomentShearAndInteriorPierReaction;
+      if (!explicitMomentShear || excludesOtherTraffic)
+      {
+         if (!explicitMomentShear)
+            vehicular_load->put_Applicability(accompanyingTraffic ? llaMBE4PermitLane : llaEntireStructure);
+         vehicular_load->put_Configuration(accompanyingTraffic ? vlcTruckPlusLane : vlcTruckOnly);
+         Float64 weight = WBFL::Units::ConvertToSysUnits(0.2, WBFL::Units::Measure::Kip);
+         Float64 length = WBFL::Units::ConvertToSysUnits(1.0, WBFL::Units::Measure::Feet);
+         vehicular_load->put_LaneLoad(accompanyingTraffic ? weight / length : 0.0);
+         vehicular_load->put_IMLane(1.0); // dynamic load allowance applies to the truck only
+      }
    }
 
    if ( ll_config != LiveLoadLibraryEntry::lcLaneOnly )
