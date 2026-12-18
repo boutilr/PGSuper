@@ -994,14 +994,14 @@ void pgsLoadRater::ComputeIteratedShearRating(const pgsPointOfInterest& poi, pgs
 
       for (VehicleIndexType truck = first; truck < last; ++truck)
       {
-         auto loads = forces->GetRatingLiveLoadCases(intervalIdx, llType, truck, poi, bat);
+         auto liveLoadCases = forces->GetRatingLiveLoadCases(intervalIdx, llType, truck, poi, bat);
          if (!spec->UseConcurrentRatingForces())
          {
             std::vector<RatingLiveLoadCase> extremeLoads;
             for (bool right : { false, true })
             {
                std::vector<RatingLiveLoadCase> faceLoads;
-               for (const auto& load : loads) if (load.RightFace == right) faceLoads.push_back(load);
+               for (const auto& load : liveLoadCases) if (load.RightFace == right) faceLoads.push_back(load);
                for (const auto& indices : PGS::Rating::ExtremeForceCombinations(faceLoads,
                   [](const RatingLiveLoadCase& load) { return load.Forces; }))
                {
@@ -1013,9 +1013,9 @@ void pgsLoadRater::ComputeIteratedShearRating(const pgsPointOfInterest& poi, pgs
                   extremeLoads.push_back(std::move(load));
                }
             }
-            loads = std::move(extremeLoads);
+            liveLoadCases = std::move(extremeLoads);
          }
-         for (auto& load : loads)
+         for (auto& load : liveLoadCases)
          {
             const auto faceIndex = load.RightFace ? 1 : 0;
             const auto& shears = shearByCombination[faceIndex];
