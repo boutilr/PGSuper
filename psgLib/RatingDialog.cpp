@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -148,6 +148,9 @@ void CRatingDialog::ExchangeDescriptionData(CDataExchange* pDX)
    DDX_Check_Bool(pDX, IDC_MBE_ZERO_STRAIN, m_Entry.m_bUseUncrackedMCFTAllowance);
    DDX_Check_Bool(pDX, IDC_MBE_SIZE_EFFECT, m_Entry.m_bNeglectPrestressSizeEffect);
    DDX_Check_Bool(pDX, IDC_MBE_REDUCED_K, m_Entry.m_bUseReducedDemandK);
+   int forceEffects = m_Entry.m_bUseConcurrentRatingForces ? 1 : 0;
+   DDX_Radio(pDX, IDC_RATING_EXTREME_FORCES, forceEffects);
+   if (pDX->m_bSaveAndValidate) m_Entry.m_bUseConcurrentRatingForces = forceEffects == 1;
 
 
    if (pDX->m_bSaveAndValidate)

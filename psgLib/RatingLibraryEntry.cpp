@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -2386,6 +2386,7 @@ bool RatingLibraryEntry::SaveMe(WBFL::System::IStructuredSave* pSave)
    pSave->Property(_T("UseUncrackedMCFTAllowance"), m_bUseUncrackedMCFTAllowance);
    pSave->Property(_T("NeglectPrestressSizeEffect"), m_bNeglectPrestressSizeEffect);
    pSave->Property(_T("UseReducedDemandK"), m_bUseReducedDemandK);
+   pSave->Property(_T("UseConcurrentRatingForces"), m_bUseConcurrentRatingForces);
 
    //pSave->Property(_T("AlwaysRate"), m_bAlwaysRate); // removed in version 4
 
@@ -2554,11 +2555,14 @@ bool RatingLibraryEntry::LoadMe(WBFL::System::IStructuredLoad* pLoad)
    m_bUseUncrackedMCFTAllowance = false;
    m_bNeglectPrestressSizeEffect = false;
    m_bUseReducedDemandK = false;
+   // Released criteria retain the independent extreme-effects approach.
+   m_bUseConcurrentRatingForces = false;
    if (5.0 <= version)
    {
       if (!pLoad->Property(_T("UseUncrackedMCFTAllowance"), &m_bUseUncrackedMCFTAllowance) ||
           !pLoad->Property(_T("NeglectPrestressSizeEffect"), &m_bNeglectPrestressSizeEffect) ||
-          !pLoad->Property(_T("UseReducedDemandK"), &m_bUseReducedDemandK))
+          !pLoad->Property(_T("UseReducedDemandK"), &m_bUseReducedDemandK) ||
+          !pLoad->Property(_T("UseConcurrentRatingForces"), &m_bUseConcurrentRatingForces))
       {
          THROW_LOAD(InvalidFileFormat, pLoad);
       }
@@ -2836,6 +2840,14 @@ bool RatingLibraryEntry::Compare(const RatingLibraryEntry& rOther, std::vector<s
       vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Rating Criteria Basis"), WBFL::LRFD::MBEManager::GetEditionAsString(m_SpecificationVersion), WBFL::LRFD::MBEManager::GetEditionAsString(rOther.m_SpecificationVersion)));
    }
 
+   if (m_bUseConcurrentRatingForces != rOther.m_bUseConcurrentRatingForces)
+   {
+      RETURN_ON_DIFFERENCE;
+      vDifferences.emplace_back(std::make_unique<PGS::Library::DifferenceStringItem>(_T("Shear rating force effects"),
+         m_bUseConcurrentRatingForces ? _T("Concurrent") : _T("Extreme-effect combinations"),
+         rOther.m_bUseConcurrentRatingForces ? _T("Concurrent") : _T("Extreme-effect combinations")));
+   }
+
    if (m_bUseUncrackedMCFTAllowance != rOther.m_bUseUncrackedMCFTAllowance)
    {
       RETURN_ON_DIFFERENCE;
@@ -3031,6 +3043,9 @@ void RatingLibraryEntry::Report(rptChapter* pChapter, std::shared_ptr<IEAFDispla
    *pPara << Bold(_T("Description: ")) << GetDescription() << rptNewLine;
    *pPara << Bold(_T("Based on:  ")) << WBFL::LRFD::MBEManager::GetSpecificationName() << _T(", ") << WBFL::LRFD::MBEManager::GetEditionAsString();
 
+
+   *pPara << rptNewLine << _T("Shear rating force effects: ")
+      << (UseConcurrentRatingForces() ? _T("Concurrent") : _T("Extreme-effect combinations")) << rptNewLine;
 
    if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= GetSpecificationVersion())
    {

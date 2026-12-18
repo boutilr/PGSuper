@@ -74,12 +74,18 @@ rptChapter* CLoadRatingDetailsChapterBuilder::Build(const std::shared_ptr<const 
 
    rptChapter* pChapter = CPGSuperChapterBuilder::Build(pRptSpec,level);
 
+   GET_IFACE2(pBroker, IRatingSpecification, forceCriteria);
+   auto* forcePolicy = new rptParagraph;
+   *pChapter << forcePolicy;
+   *forcePolicy << _T("Shear rating force effects: ")
+      << (forceCriteria->UseConcurrentRatingForces() ? _T("Concurrent") : _T("Extreme-effect combinations")) << rptNewLine;
+
    if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition())
    {
       GET_IFACE2(pBroker, IRatingSpecification, ratingSpec);
       rptParagraph* options = new rptParagraph;
       *pChapter << options;
-      *options << _T("MBE Fourth Edition project allowances: ")
+      *options << _T("MBE Fourth Edition criteria allowances: ")
          << _T("zero strain in uncracked sections = ") << (ratingSpec->UseUncrackedMCFTAllowance() ? _T("enabled") : _T("disabled"))
          << _T("; neglect prestress size effect = ") << (ratingSpec->NeglectPrestressSizeEffect() ? _T("enabled") : _T("disabled"))
          << _T("; reduced-demand K iteration = ") << (ratingSpec->UseReducedDemandK() ? _T("enabled") : _T("disabled")) << rptNewLine
@@ -609,7 +615,7 @@ void CLoadRatingDetailsChapterBuilder::MBE4ShearRatingDetails(rptChapter* pChapt
    std::vector<int> permanentColumns;
    for (int c = 0; c < 6; ++c) if (permanentPresent[c]) permanentColumns.push_back(c);
    const ColumnIndexType count = 8 + 2 * static_cast<ColumnIndexType>(permanentColumns.size()) + (includePedestrian ? 2 : 0);
-   auto* loadsTable = rptStyleManager::CreateDefaultTable(count, _T("MBE 4 factored shear rating loads"));
+   auto* loadsTable = rptStyleManager::CreateDefaultTable(count, _T("Factored shear rating loads"));
    *body << loadsTable << rptNewLine;
    (*loadsTable)(0,0) << _T("Location");
    (*loadsTable)(0,1) << _T("Check");
@@ -637,7 +643,7 @@ void CLoadRatingDetailsChapterBuilder::MBE4ShearRatingDetails(rptChapter* pChapt
    (*loadsTable)(0,col++) << _T("RF");
    loadHeading(col, includePedestrian ? _T("RF-scaled LL+IM and PL") : _T("RF-scaled LL+IM"));
 
-   auto* finalTable = rptStyleManager::CreateDefaultTable(12, _T("MBE 4 shear rating final parameters"));
+   auto* finalTable = rptStyleManager::CreateDefaultTable(12, _T("Shear rating final parameters"));
    *body << finalTable << rptNewLine;
    (*finalTable)(0,0) << _T("Location");
    (*finalTable)(0,1) << _T("Check / tension side");

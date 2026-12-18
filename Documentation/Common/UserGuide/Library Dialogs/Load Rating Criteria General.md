@@ -10,6 +10,14 @@ Rating Criteria Basis | Select the version of the AASHTO Manual for Bridge Evalu
 
 The Description field can include the \%MBE\% symbol. When writing the load rating criteria description into reports the \%MBE\% symbol is replaced with the name of the currently selected Manual for Bridge Evaluation. For example, if the Description field contained "%MBE% is the basis of analysis" the resulting text would be "The Manual for Bridge Evaluation, Third Edition 2018 is the basis of analysis". Using the substitution symbol is an easy way to keep the description field current when updating the load rating basis.
 
+## Shear rating force effects
+
+Choose **Extreme-effect combinations (previous approach)** or **Concurrent force effects** in the General tab. This choice is available for all supported MBE editions. Concurrent cases retain M, V and N from the same vehicle placement; extreme-effect cases combine independently obtained minimum and maximum effects. Four M/V combinations are evaluated on each section face when axial force is zero; nonzero axial extrema are also retained.
+
+Released criteria load with extreme effects selected. Newly created criteria default to concurrent effects. Changing the edition does not change this choice. For eligible girder sections, concurrent effects also enable the iterated vertical shear and longitudinal-reinforcement ratings with earlier editions. MBE Fourth Edition retains both checks with either force-effects choice. Existing non-MCFT, UHPC and support/anchorage checks remain applicable.
+
+Hosted XBRate inherits this setting from PGSuper/PGSplice. Its fixed shear parameters remain unchanged; the setting controls force combinations for the longitudinal tie check. Standalone XBRate has no criteria library and retains its existing edition-based behavior. The Load Rating Details Report identifies the selected force-effects method.
+
 ## Optional Fourth Edition allowances
 
 Select these office-policy choices in the General tab of the Load Rating Criteria entry. They apply only when Fourth Edition is selected and the section meets the provision's applicability conditions.

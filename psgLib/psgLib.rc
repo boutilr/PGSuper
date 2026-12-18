@@ -12,7 +12,7 @@
 #include <WBFLGrid.h>
 #if !defined _NOGRID
 #include "grid\gxresrc.h"
-#endif
+#endif
 /////////////////////////////////////////////////////////////////////////////
 #undef APSTUDIO_READONLY_SYMBOLS
 
@@ -1379,7 +1379,7 @@ BEGIN
     LTEXT           "units",IDC_HARPED_UNITS,254,278,16,8
 END
 
-IDD_RATING_DESCR DIALOGEX 0, 0, 355, 242
+IDD_RATING_DESCR DIALOGEX 0, 0, 355, 286
 STYLE DS_SETFONT | DS_MODALFRAME | WS_CHILD | WS_CAPTION | WS_SYSMENU
 CAPTION "General"
 FONT 8, "MS Sans Serif", 0, 0, 0x0
@@ -1393,10 +1393,13 @@ BEGIN
     COMBOBOX        IDC_SPECIFICATION,17,116,237,95,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     CONTROL         "Always use the most recent edition of AASHTO's The Manual for Bridge Evaluation",IDC_USE_CURRENT_VERSION,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,135,276,10
-    GROUPBOX        "Optional MBE Fourth Edition allowances",IDC_STATIC,7,156,341,76
-    CONTROL         "Zero strain in uncracked sections (6A.5.8)",IDC_MBE_ZERO_STRAIN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,171,320,10
-    CONTROL         "Neglect size effect for qualifying prestressed sections (6A.5.8)",IDC_MBE_SIZE_EFFECT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,190,320,10
-    CONTROL         "Recalculate K using reduced rating demand (C6A.5.6)",IDC_MBE_REDUCED_K,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,209,320,10
+    GROUPBOX        "Shear rating force effects",IDC_STATIC,7,156,341,39
+    CONTROL         "Extreme-effect combinations (previous approach)",IDC_RATING_EXTREME_FORCES,"Button",BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,17,169,320,10
+    CONTROL         "Concurrent force effects",IDC_RATING_CONCURRENT_FORCES,"Button",BS_AUTORADIOBUTTON,17,182,320,10
+    GROUPBOX        "Optional MBE Fourth Edition allowances",IDC_STATIC,7,200,341,76
+    CONTROL         "Zero strain in uncracked sections (6A.5.8)",IDC_MBE_ZERO_STRAIN,"Button",BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,17,215,320,10
+    CONTROL         "Neglect size effect for qualifying prestressed sections (6A.5.8)",IDC_MBE_SIZE_EFFECT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,234,320,10
+    CONTROL         "Recalculate K using reduced rating demand (C6A.5.6)",IDC_MBE_REDUCED_K,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,17,253,320,10
 END
 
 IDD_STRAND_GENERATION DIALOGEX 0, 0, 392, 263
@@ -3136,7 +3139,6 @@ LANGUAGE 9, 1
 #endif
 #if !defined _NOGRID
 #include "grid\gxres.rc"
-#endif
+#endif
 /////////////////////////////////////////////////////////////////////////////
 #endif    // not APSTUDIO_INVOKED
-

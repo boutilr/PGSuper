@@ -6,7 +6,9 @@ You can also select to report values at 1/10th points and controlling locations 
 
 > Note that the controlling rating factors shown in the report are based on the selected girders only, and not for the entire bridge structure.
 
-## Fourth Edition shear verification tables
+## Shear verification tables
+
+The report identifies the force-effects method selected in Load Rating Criteria: concurrent force effects or independent extreme-effect combinations. The following tables are provided for eligible iterated shear ratings, including earlier MBE editions when concurrent effects are selected.
 
 Each rating category has one factored-load table and one final-parameter table. Each reported location has two rows: vertical shear and longitudinal reinforcement. The governing vehicle is selected independently for each component across the vehicles in that rating category. The existing location selection is retained, including critical shear sections, governing locations and locations with RF below 1.0.
 

@@ -426,6 +426,7 @@ public:
    bool UseUncrackedMCFTAllowance() const override;
    bool NeglectPrestressSizeEffect() const override;
    bool UseReducedDemandK() const override;
+   bool UseConcurrentRatingForces() const override;
 
    void SetADTT(Int16 adtt) override;
    Int16 GetADTT() const override;

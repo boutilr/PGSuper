@@ -9414,6 +9414,11 @@ bool CProjectAgentImp::NeglectPrestressSizeEffect() const
       m_pRatingEntry->NeglectPrestressSizeEffect();
 }
 
+bool CProjectAgentImp::UseConcurrentRatingForces() const
+{
+   return m_pRatingEntry && m_pRatingEntry->UseConcurrentRatingForces();
+}
+
 bool CProjectAgentImp::UseReducedDemandK() const
 {
    return m_pRatingEntry &&

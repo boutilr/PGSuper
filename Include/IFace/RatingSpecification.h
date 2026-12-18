@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -57,6 +57,8 @@ public:
    virtual bool UseUncrackedMCFTAllowance() const = 0;
    virtual bool NeglectPrestressSizeEffect() const = 0;
    virtual bool UseReducedDemandK() const = 0;
+   // Independent of the MBE edition; hosted XBRate inherits this criteria policy.
+   virtual bool UseConcurrentRatingForces() const = 0;
 
    virtual void SetADTT(Int16 adtt) = 0;
    virtual Int16 GetADTT() const = 0; // < 0 = Unknown

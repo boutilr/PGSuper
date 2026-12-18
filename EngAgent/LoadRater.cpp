@@ -24,6 +24,7 @@
 #include <LRFD/Shear.h>
 #include <LRFD/RatingSolver.h>
 #include <LRFD/MBERating.h>
+#include <PgsExt/RatingForceCombinations.h>
 #include "EngAgent.h"
 #include "LoadRater.h"
 #include "Designer2.h"
@@ -909,12 +910,13 @@ void pgsLoadRater::ShearRating(const CGirderKey& girderKey,const PoiList& vPoi,p
          designer.CheckHorizontalShear(limitState, poi, Vu, fcSlab, fcGirder, fy, nullptr, &h_artifact);
       }
       shearArtifact.SetHorizontalInterfaceShearArtifact(h_artifact);
-      if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition() &&
+      if ((WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition() ||
+           pRatingSpec->UseConcurrentRatingForces()) &&
           vVn[i].ConcreteType != pgsTypes::UHPC && vVn[i].ConcreteType != pgsTypes::PCI_UHPC &&
           vVn[i].Method != pgsTypes::scmVciVcw)
       {
          pgsLongReinfShearArtifact longitudinal;
-         ComputeMBE4ShearRating(poi, ratingType, vehicleIdx, loadRatingIntervalIdx, bTimeStep, &shearArtifact, &longitudinal);
+         ComputeIteratedShearRating(poi, ratingType, vehicleIdx, loadRatingIntervalIdx, bTimeStep, &shearArtifact, &longitudinal);
          ratingArtifact.AddArtifact(poi, longitudinal);
       }
 
@@ -922,7 +924,7 @@ void pgsLoadRater::ShearRating(const CGirderKey& girderKey,const PoiList& vPoi,p
    }
 }
 
-void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsTypes::LoadRatingType ratingType,
+void pgsLoadRater::ComputeIteratedShearRating(const pgsPointOfInterest& poi, pgsTypes::LoadRatingType ratingType,
    VehicleIndexType vehicleIdx, IntervalIndexType intervalIdx, bool timeStep,
    pgsShearRatingArtifact* shear, pgsLongReinfShearArtifact* longitudinal) const
 {
@@ -992,7 +994,28 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
 
       for (VehicleIndexType truck = first; truck < last; ++truck)
       {
-         for (auto& load : forces->GetRatingLiveLoadCases(intervalIdx, llType, truck, poi, bat))
+         auto loads = forces->GetRatingLiveLoadCases(intervalIdx, llType, truck, poi, bat);
+         if (!spec->UseConcurrentRatingForces())
+         {
+            std::vector<RatingLiveLoadCase> extremeLoads;
+            for (bool right : { false, true })
+            {
+               std::vector<RatingLiveLoadCase> faceLoads;
+               for (const auto& load : loads) if (load.RightFace == right) faceLoads.push_back(load);
+               for (const auto& indices : PGS::Rating::ExtremeForceCombinations(faceLoads,
+                  [](const RatingLiveLoadCase& load) { return load.Forces; }))
+               {
+                  // As in the previous shear rating, the shear-extreme axle
+                  // configuration determines any configuration-dependent LL factor.
+                  auto load = faceLoads[indices[2]];
+                  load.Forces.Moment = faceLoads[indices[0]].Forces.Moment;
+                  load.Forces.Axial = faceLoads[indices[1]].Forces.Axial;
+                  extremeLoads.push_back(std::move(load));
+               }
+            }
+            loads = std::move(extremeLoads);
+         }
+         for (auto& load : loads)
          {
             const auto faceIndex = load.RightFace ? 1 : 0;
             const auto& shears = shearByCombination[faceIndex];
@@ -1000,7 +1023,7 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
             const Float64 gLL = defaultLiveFactor < 0 ? spec->GetStrengthLiveLoadFactor(ratingType, load.Axles) : defaultLiveFactor;
             RatingForceState live = load.Forces;
             // Pedestrian loading follows the existing independent loading policy.
-            // The truck's M/N/V placement remains concurrent.
+            // Vehicle effects follow the criteria-selected combination policy.
             if (includePedestrian)
             {
                live.Moment += live.Moment < 0 ? mmin : mmax;
@@ -1157,7 +1180,7 @@ void pgsLoadRater::ComputeMBE4ShearRating(const pgsPointOfInterest& poi, pgsType
       }
    }
    if (firstVertical)
-      throw std::runtime_error("No concurrent live-load cases available for MBE shear rating");
+      throw std::runtime_error("No live-load cases available for shear rating");
    shear->SetIteratedRatingFactors(verticalRF, longitudinalRF);
 }
 
@@ -1177,8 +1200,7 @@ void pgsLoadRater::LongitudinalReinforcementForShearRating(const CGirderKey& gir
       // ShearRating already supplies an iterated check at its analysis sections.
       // Keep the existing support/anchorage checks at the other POIs; those
       // POIs are intentionally excluded from the vertical shear rating table.
-      if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition() &&
-          ratingArtifact.GetLongitudinalReinforcementForShearArtifact(poi) != nullptr) continue;
+      if (ratingArtifact.GetLongitudinalReinforcementForShearArtifact(poi) != nullptr) continue;
       SHEARCAPACITYDETAILS scd;
       pShearCapacity->GetShearCapacityDetails(limitState, loadRatingIntervalIdx, poi, nullptr, &scd);
       pgsLongReinfShearArtifact l_artifact;

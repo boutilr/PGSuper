@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // PGSuper - Prestressed Girder SUPERstructure Design and Analysis
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -259,7 +259,10 @@ public:
    void SetSpecificationVersion(WBFL::LRFD::MBEManager::Edition version);
    WBFL::LRFD::MBEManager::Edition GetSpecificationVersion() const;
 
-   // For use with LRFR before LRFR2013
+   // Force-effects policy is independent of the MBE edition.
+   void UseConcurrentRatingForces(bool enabled) { m_bUseConcurrentRatingForces = enabled; }
+   bool UseConcurrentRatingForces() const { return m_bUseConcurrentRatingForces; }
+
    // Optional Fourth Edition allowances selected by the rating criteria.
    void UseUncrackedMCFTAllowance(bool enabled) { m_bUseUncrackedMCFTAllowance = enabled; }
    bool UseUncrackedMCFTAllowance() const { return m_bUseUncrackedMCFTAllowance; }
@@ -302,6 +305,7 @@ private:
    bool m_bUseUncrackedMCFTAllowance = false;
    bool m_bNeglectPrestressSizeEffect = false;
    bool m_bUseReducedDemandK = false;
+   bool m_bUseConcurrentRatingForces = true;
 
 
    // for use with LRFR before 2013
